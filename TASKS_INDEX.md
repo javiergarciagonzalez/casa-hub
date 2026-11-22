@@ -65,6 +65,6 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 - [x] **Tarea 15** — [`tasks/15-ipad-pwa-offline-and-polish.md`](./tasks/15-ipad-pwa-offline-and-polish.md)
   - Iconos PWA, pulido responsive iPad landscape/portrait, manejo de estados vacíos/carga/error y suite de tests de integración en Vitest.
   - *Dependencias:* Tareas 01–14 | *Complejidad:* Baja-Media
-- [ ] **Tarea 16** — [`tasks/16-docker-and-nas-deployment.md`](./tasks/16-docker-and-nas-deployment.md)
+- [x] **Tarea 16** — [`tasks/16-docker-and-nas-deployment.md`](./tasks/16-docker-and-nas-deployment.md)
   - `Dockerfile` multi-stage standalone (patrón `moneyz`), `docker-compose.yml` (puerto `3070`, volumen `/GonData/casa-hub/db`), `.env.example` y verificación de build Docker + guía de instalación en iPad.
   - *Dependencias:* Tarea 15 | *Complejidad:* Baja

@@ -1,0 +1,31 @@
+services:
+  casa-hub:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: casa-hub:latest
+    container_name: casa-hub
+    restart: unless-stopped
+    ports:
+      - "${CASAHUB_HOST_PORT:-3070}:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - DATABASE_PATH=/app/data/casahub.db
+      - TZ=Europe/Madrid
+    volumes:
+      - ${CASAHUB_DATA_PATH:-./data}:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - default
+
+networks:
+  default:
+    name: services_network
+    external: true
