@@ -108,13 +108,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900 flex flex-col lg:flex-row overflow-x-clip">
-      {/* Desktop / iPad Landscape Side Rail */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-20 lg:fixed lg:inset-y-0 lg:left-0 z-30 bg-white border-r border-stone-200/80 py-3 items-center justify-between">
+    <div className="min-h-screen text-stone-900 flex flex-col lg:flex-row overflow-x-clip">
+      {/* Desktop / iPad Landscape Floating Liquid Glass Side Rail */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-20 lg:fixed lg:top-3 lg:bottom-3 lg:left-3 z-30 liquid-glass rounded-[28px] py-3 items-center justify-between">
         <div className="flex flex-col items-center gap-1 w-full px-1.5 overflow-y-auto no-scrollbar">
           <Link
             href="/"
-            className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19] font-bold text-lg shadow-sm"
+            className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900/90 text-white dark:bg-[#B6EADA] dark:text-[#060b19] font-bold text-lg shadow-md"
             aria-label="CasaHub Inicio"
           >
             CH
@@ -126,10 +126,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center w-full min-h-[56px] rounded-xl px-1 py-1.5 transition-colors ${
+                className={`flex flex-col items-center justify-center w-full min-h-[56px] rounded-2xl px-1 py-1.5 transition-all ${
                   active
-                    ? "bg-stone-900 text-white dark:bg-[#162647] dark:text-[#B6EADA]"
-                    : "text-stone-500 hover:bg-stone-100 dark:hover:bg-[#162647]/60"
+                    ? "bg-stone-900/90 text-white shadow-md dark:bg-[#B6EADA]/20 dark:text-[#B6EADA] dark:ring-1 dark:ring-[#B6EADA]/35"
+                    : "text-stone-600 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/10"
                 }`}
               >
                 <Icon className="w-6 h-6 shrink-0" />
@@ -143,9 +143,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col lg:pl-20 min-w-0">
-        {/* Top Compact Header */}
-        <header className="sticky top-0 z-20 h-16 bg-white/90 dark:bg-[#0f1b33]/90 backdrop-blur-md border-b border-stone-200/80 px-4 lg:px-6 flex items-center justify-between gap-3">
+      <div className="flex-1 flex flex-col lg:pl-24 min-w-0">
+        {/* Top Compact Floating Glass Header */}
+        <header className="sticky top-0 lg:top-3 z-20 h-16 lg:mx-6 lg:rounded-2xl liquid-glass border-x-0 border-t-0 lg:border px-4 lg:px-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <h1 className="text-lg lg:text-xl font-semibold truncate">
               {currentTitle}
@@ -194,10 +194,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile / iPad Portrait Bottom Navigation */}
+      {/* Mobile / iPad Portrait Floating Liquid Glass Bottom Dock */}
       <nav
         aria-label="Navegación principal"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#0f1b33]/95 backdrop-blur-md border-t border-stone-200/80 pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden fixed bottom-2 inset-x-3 z-30 liquid-glass rounded-[26px] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5 h-16">
           {mobilePrimary.map((item) => {

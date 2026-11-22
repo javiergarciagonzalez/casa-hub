@@ -147,11 +147,11 @@ export function VoiceCommandButton() {
 
       {open && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex items-end sm:items-center justify-center p-4"
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0f1b33] border border-stone-200 dark:border-slate-700 shadow-2xl p-5 space-y-4"
+            className="w-full max-w-lg rounded-3xl liquid-glass p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
