@@ -41,7 +41,7 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 - [x] **Tarea 09** — [`tasks/09-weekly-meal-planner.md`](./tasks/09-weekly-meal-planner.md)
   - Planificador semanal (`/meals`) Lunes–Domingo (Desayuno/Comida/Cena), asignación de receta o texto libre, copiar semana anterior y botón **"Enviar ingredientes a la lista de compra"**.
   - *Dependencias:* Tarea 07, 08 | *Complejidad:* Media
-- [ ] **Tarea 10** — [`tasks/10-pantry-and-expiry-tracker.md`](./tasks/10-pantry-and-expiry-tracker.md)
+- [x] **Tarea 10** — [`tasks/10-pantry-and-expiry-tracker.md`](./tasks/10-pantry-and-expiry-tracker.md)
   - Despensa, Nevera y Congelador (`/pantry`) con badges de caducidad próxima, ajuste rápido `+/-` y botón en 1 toque para enviar a la lista de la compra.
   - *Dependencias:* Tarea 07 | *Complejidad:* Baja-Media
 
