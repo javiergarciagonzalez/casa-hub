@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { ActiveTimersBar } from "@/components/ActiveTimersBar";
+import { AmbientScreensaver } from "@/components/AmbientScreensaver";
 
 interface NavItem {
   href: string;
@@ -56,9 +57,31 @@ const PAGE_TITLES: Record<string, string> = {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { theme, toggleTheme, setAmbientMode } = useApp();
+  const { theme, toggleTheme, isAmbientMode, setAmbientMode, settings } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
   const [clockText, setClockText] = useState("");
+
+  useEffect(() => {
+    const idleMins = Number(settings.ambient_idle_minutes || "0");
+    if (!Number.isFinite(idleMins) || idleMins <= 0 || isAmbientMode) return;
+
+    let timer: number;
+    const resetTimer = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        setAmbientMode(true);
+      }, idleMins * 60 * 1000);
+    };
+
+    resetTimer();
+    const events = ["pointerdown", "keydown", "touchstart"] as const;
+    events.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
+
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+    };
+  }, [settings.ambient_idle_minutes, isAmbientMode, setAmbientMode]);
 
   useEffect(() => {
     const updateClock = () => {
@@ -250,6 +273,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+
+      <AmbientScreensaver />
     </div>
   );
 }
