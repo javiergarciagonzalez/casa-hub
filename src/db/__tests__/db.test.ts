@@ -51,7 +51,7 @@ describe("SQLite Database Schema and Seed", () => {
     expect(secondMembers).toHaveLength(3);
 
     const recipes = sqlite.prepare("SELECT title FROM recipes").all();
-    expect(recipes).toHaveLength(2);
+    expect(recipes.length).toBeGreaterThanOrEqual(50);
 
     const chores = sqlite.prepare("SELECT title FROM chores").all();
     expect(chores).toHaveLength(4);

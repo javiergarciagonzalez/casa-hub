@@ -3,6 +3,7 @@ import path from "path";
 import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
+import { SPANISH_RECIPES_CATALOG } from "@/lib/spanish-recipes-catalog";
 
 export type CasaHubDb = BetterSQLite3Database<typeof schema>;
 
@@ -146,7 +147,38 @@ function ensureTables(sqlite: Database.Database): void {
       author_member_id INTEGER REFERENCES members(id) ON DELETE SET NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS favorite_products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      normalized_name TEXT NOT NULL,
+      aisle TEXT NOT NULL DEFAULT 'otros',
+      image_url TEXT,
+      source TEXT NOT NULL DEFAULT 'manual',
+      purchase_count INTEGER NOT NULL DEFAULT 1,
+      last_purchased_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_favorite_products_norm
+      ON favorite_products(normalized_name);
   `);
+
+  const safeAlters = [
+    "ALTER TABLE shopping_items ADD COLUMN image_url TEXT",
+    "ALTER TABLE pantry_items ADD COLUMN image_url TEXT",
+    "ALTER TABLE recipes ADD COLUMN meal_type TEXT NOT NULL DEFAULT 'ambos'",
+    "ALTER TABLE recipes ADD COLUMN prep_effort TEXT NOT NULL DEFAULT 'poca_prep'",
+    "ALTER TABLE recipes ADD COLUMN mood TEXT NOT NULL DEFAULT 'casero'",
+    "ALTER TABLE recipes ADD COLUMN cuisine TEXT NOT NULL DEFAULT 'española'",
+  ];
+  for (const sql of safeAlters) {
+    try {
+      sqlite.exec(sql);
+    } catch {
+      // Column already exists
+    }
+  }
 }
 
 export function seedDefaultData(sqlite: Database.Database): void {
@@ -301,6 +333,40 @@ export function seedDefaultData(sqlite: Database.Database): void {
         "amber",
         now
       );
+  }
+
+  // 7. Catálogo de recetas españolas (siembra idempotente por título)
+  const existingTitles = new Set(
+    (sqlite.prepare("SELECT title FROM recipes").all() as Array<{ title: string }>).map((r) =>
+      r.title.toLowerCase()
+    )
+  );
+  const insertCatalogRecipe = sqlite.prepare(
+    `INSERT INTO recipes (
+      title, description, prep_minutes, cook_minutes, servings,
+      meal_type, prep_effort, mood, cuisine,
+      tags_json, ingredients_json, steps_json, is_favorite, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+  );
+  for (const item of SPANISH_RECIPES_CATALOG) {
+    if (!existingTitles.has(item.title.toLowerCase())) {
+      insertCatalogRecipe.run(
+        item.title,
+        item.description,
+        item.prep_minutes,
+        item.cook_minutes,
+        item.servings,
+        item.meal_type,
+        item.prep_effort,
+        item.mood,
+        item.cuisine,
+        JSON.stringify(item.tags),
+        JSON.stringify(item.ingredients),
+        JSON.stringify(item.steps),
+        now,
+        now
+      );
+    }
   }
 }
 

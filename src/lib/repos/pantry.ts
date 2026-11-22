@@ -15,6 +15,7 @@ export interface CreatePantryInput {
   unit?: string;
   expiry_date?: string | null;
   aisle?: string;
+  image_url?: string | null;
   notes?: string | null;
 }
 
@@ -25,6 +26,7 @@ export interface UpdatePantryInput {
   unit?: string;
   expiry_date?: string | null;
   aisle?: string;
+  image_url?: string | null;
   notes?: string | null;
 }
 
@@ -75,6 +77,7 @@ export function createPantryItem(
       unit: input.unit?.trim() || "ud",
       expiry_date: input.expiry_date || null,
       aisle: input.aisle?.trim() || guessAisle(cleanName),
+      image_url: input.image_url ?? null,
       notes: input.notes ?? null,
       updated_at: now,
     })

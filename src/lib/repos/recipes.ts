@@ -12,6 +12,10 @@ export interface RecipeDTO {
   prep_minutes: number;
   cook_minutes: number;
   servings: number;
+  meal_type: string;
+  prep_effort: string;
+  mood: string;
+  cuisine: string;
   tags: string[];
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
@@ -28,6 +32,10 @@ export interface CreateRecipeInput {
   prep_minutes?: number;
   cook_minutes?: number;
   servings?: number;
+  meal_type?: string;
+  prep_effort?: string;
+  mood?: string;
+  cuisine?: string;
   tags?: string[];
   ingredients?: RecipeIngredient[];
   steps?: RecipeStep[];
@@ -57,6 +65,10 @@ function toDto(row: Recipe): RecipeDTO {
     prep_minutes: row.prep_minutes,
     cook_minutes: row.cook_minutes,
     servings: row.servings,
+    meal_type: row.meal_type || "ambos",
+    prep_effort: row.prep_effort || "poca_prep",
+    mood: row.mood || "casero",
+    cuisine: row.cuisine || "española",
     tags,
     ingredients,
     steps,
@@ -120,6 +132,10 @@ export function createRecipe(
       prep_minutes: input.prep_minutes ?? 15,
       cook_minutes: input.cook_minutes ?? 20,
       servings: input.servings ?? 2,
+      meal_type: input.meal_type ?? "ambos",
+      prep_effort: input.prep_effort ?? "poca_prep",
+      mood: input.mood ?? "casero",
+      cuisine: input.cuisine ?? "española",
       tags_json: JSON.stringify(input.tags ?? []),
       ingredients_json: JSON.stringify(input.ingredients ?? []),
       steps_json: JSON.stringify(input.steps ?? []),

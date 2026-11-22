@@ -9,6 +9,7 @@ export interface CreateShoppingInput {
   aisle?: string;
   is_staple?: number | boolean;
   added_by_member_id?: number | null;
+  image_url?: string | null;
   notes?: string | null;
 }
 
@@ -85,6 +86,7 @@ export function addOrReactivateShoppingItem(
       is_checked: 0,
       is_staple: input.is_staple ? 1 : 0,
       added_by_member_id: input.added_by_member_id ?? null,
+      image_url: input.image_url ?? null,
       notes: input.notes ?? null,
       created_at: now,
       updated_at: now,

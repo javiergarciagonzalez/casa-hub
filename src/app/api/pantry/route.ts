@@ -32,6 +32,7 @@ export async function POST(req: Request) {
       unit: body.unit,
       expiry_date: body.expiry_date || null,
       aisle: body.aisle,
+      image_url: body.image_url ?? null,
       notes: body.notes,
     });
     return NextResponse.json(created, { status: 201 });

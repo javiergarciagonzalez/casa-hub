@@ -32,6 +32,7 @@ export async function POST(req: Request) {
       aisle: body.aisle,
       is_staple: body.is_staple,
       added_by_member_id: body.added_by_member_id,
+      image_url: body.image_url ?? null,
       notes: body.notes,
     });
 

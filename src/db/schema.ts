@@ -26,6 +26,7 @@ export const shoppingItems = sqliteTable("shopping_items", {
   added_by_member_id: integer("added_by_member_id").references(() => members.id, {
     onDelete: "set null",
   }),
+  image_url: text("image_url"),
   notes: text("notes"),
   created_at: text("created_at").notNull(),
   updated_at: text("updated_at").notNull(),
@@ -40,6 +41,10 @@ export const recipes = sqliteTable("recipes", {
   prep_minutes: integer("prep_minutes").notNull().default(15),
   cook_minutes: integer("cook_minutes").notNull().default(20),
   servings: integer("servings").notNull().default(2),
+  meal_type: text("meal_type").notNull().default("ambos"),
+  prep_effort: text("prep_effort").notNull().default("poca_prep"),
+  mood: text("mood").notNull().default("casero"),
+  cuisine: text("cuisine").notNull().default("española"),
   tags_json: text("tags_json").notNull().default("[]"),
   ingredients_json: text("ingredients_json").notNull().default("[]"),
   steps_json: text("steps_json").notNull().default("[]"),
@@ -69,8 +74,21 @@ export const pantryItems = sqliteTable("pantry_items", {
   unit: text("unit").notNull().default("ud"),
   expiry_date: text("expiry_date"),
   aisle: text("aisle").notNull().default("despensa"),
+  image_url: text("image_url"),
   notes: text("notes"),
   updated_at: text("updated_at").notNull(),
+});
+
+export const favoriteProducts = sqliteTable("favorite_products", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  normalized_name: text("normalized_name").notNull(),
+  aisle: text("aisle").notNull().default("otros"),
+  image_url: text("image_url"),
+  source: text("source").notNull().default("manual"),
+  purchase_count: integer("purchase_count").notNull().default(1),
+  last_purchased_at: text("last_purchased_at").notNull(),
+  created_at: text("created_at").notNull(),
 });
 
 export const calendarEvents = sqliteTable("calendar_events", {
@@ -175,3 +193,6 @@ export type NewChoreLog = typeof choreLogs.$inferInsert;
 
 export type Note = typeof notes.$inferSelect;
 export type NewNote = typeof notes.$inferInsert;
+
+export type FavoriteProduct = typeof favoriteProducts.$inferSelect;
+export type NewFavoriteProduct = typeof favoriteProducts.$inferInsert;

@@ -13,6 +13,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AISLES, AISLE_MAP, guessAisle, type AisleKey } from "@/lib/aisles";
+import { FoodSearchAutocomplete } from "@/components/FoodSearchAutocomplete";
+import { CarrefourImportButton } from "@/components/CarrefourImportModal";
 
 interface ShoppingItemDTO {
   id: number;
@@ -28,6 +30,7 @@ export default function ShoppingPage() {
   const [items, setItems] = useState<ShoppingItemDTO[]>([]);
   const [staples, setStaples] = useState<ShoppingItemDTO[]>([]);
   const [name, setName] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [quantity, setQuantity] = useState("1");
   const [aisle, setAisle] = useState<AisleKey>("otros");
   const [manualAisle, setManualAisle] = useState(false);
@@ -73,8 +76,10 @@ export default function ShoppingPage() {
       name: name.trim(),
       quantity: quantity.trim() || "1",
       aisle,
+      image_url: imageUrl,
     };
     setName("");
+    setImageUrl(null);
     setQuantity("1");
     setManualAisle(false);
     setAisle("otros");
@@ -168,14 +173,23 @@ export default function ShoppingPage() {
         onSubmit={handleAdd}
         className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-4 flex flex-col md:flex-row gap-3"
       >
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => handleNameChange(e.target.value)}
-          placeholder="Añadir producto (ej. Leche, Tomates, Pan...)"
-          className="flex-1 min-h-[52px] px-4 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-base"
-        />
-        <div className="flex gap-2">
+        <div className="flex-1">
+          <FoodSearchAutocomplete
+            value={name}
+            onChange={(val) => {
+              handleNameChange(val);
+              setImageUrl(null);
+            }}
+            onSelectSuggestion={(item) => {
+              setName(item.name);
+              setImageUrl(item.image_url);
+              setAisle(item.aisle as AisleKey);
+              setManualAisle(true);
+            }}
+            placeholder="Añadir producto (ej. Leche, Tomates, Pan...)"
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
           <input
             type="text"
             value={quantity}
@@ -206,6 +220,7 @@ export default function ShoppingPage() {
             <Plus className="w-5 h-5" />
             <span>Añadir</span>
           </button>
+          <CarrefourImportButton onAddedToShopping={() => void loadShopping()} />
         </div>
       </form>
 

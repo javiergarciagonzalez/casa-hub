@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import type { PantryItemDTO } from "@/lib/repos/pantry";
+import { FoodSearchAutocomplete } from "@/components/FoodSearchAutocomplete";
 
 type FilterTab = "all" | "fridge" | "freezer" | "pantry" | "expiring";
 
@@ -51,6 +52,7 @@ export default function PantryPage() {
 
   // Form state
   const [name, setName] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [location, setLocation] = useState<"fridge" | "freezer" | "pantry">("fridge");
   const [quantity, setQuantity] = useState(1);
   const [unit, setUnit] = useState("ud");
@@ -129,11 +131,13 @@ export default function PantryPage() {
         location,
         quantity,
         unit,
+        image_url: imageUrl,
         expiry_date: expiryDate || null,
       }),
     });
     if (res.ok) {
       setName("");
+      setImageUrl(null);
       setQuantity(1);
       setUnit("ud");
       setExpiryDate("");
@@ -300,13 +304,17 @@ export default function PantryPage() {
               </button>
             </div>
 
-            <input
-              type="text"
-              required
+            <FoodSearchAutocomplete
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(val) => {
+                setName(val);
+                setImageUrl(null);
+              }}
+              onSelectSuggestion={(item) => {
+                setName(item.name);
+                setImageUrl(item.image_url);
+              }}
               placeholder="Ej: Pechuga de pollo, Leche..."
-              className="w-full min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
             />
 
             <div className="grid grid-cols-3 gap-2">
