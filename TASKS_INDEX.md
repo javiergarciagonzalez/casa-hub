@@ -35,7 +35,7 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 - [x] **Tarea 07** — [`tasks/07-shopping-list-module.md`](./tasks/07-shopping-list-module.md)
   - Lista de la compra (`/shopping`) agrupada por pasillos, chips de habituales en 1 toque, tachado rápido, limpiar comprados, API completa y tests.
   - *Dependencias:* Tarea 02, 03 | *Complejidad:* Baja-Media
-- [ ] **Tarea 08** — [`tasks/08-recipes-and-cooking-mode.md`](./tasks/08-recipes-and-cooking-mode.md)
+- [x] **Tarea 08** — [`tasks/08-recipes-and-cooking-mode.md`](./tasks/08-recipes-and-cooking-mode.md)
   - Recetario (`/recipes`), importador de recetas desde URL (`JSON-LD` en `/api/recipes/import`), escalador de raciones y **Modo Cocina** a pantalla completa con Wake Lock y timers integrados.
   - *Dependencias:* Tarea 02, 03, 05 | *Complejidad:* Media-Alta
 - [ ] **Tarea 09** — [`tasks/09-weekly-meal-planner.md`](./tasks/09-weekly-meal-planner.md)

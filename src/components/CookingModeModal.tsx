@@ -1,0 +1,264 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  X,
+  Minus,
+  Plus,
+  CheckCircle2,
+  Circle,
+  Timer,
+  ShoppingCart,
+  Monitor,
+} from "lucide-react";
+import { useTimers } from "@/context/TimerContext";
+import type { RecipeDTO } from "@/lib/repos/recipes";
+
+export function CookingModeModal({
+  recipe,
+  onClose,
+}: {
+  recipe: RecipeDTO;
+  onClose: () => void;
+}) {
+  const { addTimer, setDrawerOpen } = useTimers();
+  const [servings, setServings] = useState(recipe.servings || 2);
+  const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(
+    () => new Set()
+  );
+  const [checkedSteps, setCheckedSteps] = useState<Set<number>>(() => new Set());
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [shoppingSent, setShoppingSent] = useState(false);
+
+  useEffect(() => {
+    let sentinel: { release: () => Promise<void> } | null = null;
+    const nav = navigator as unknown as {
+      wakeLock?: {
+        request: (type: "screen") => Promise<{ release: () => Promise<void> }>;
+      };
+    };
+
+    if (nav?.wakeLock) {
+      nav.wakeLock
+        .request("screen")
+        .then((s) => {
+          sentinel = s;
+          setWakeLockActive(true);
+        })
+        .catch(() => {
+          setWakeLockActive(false);
+        });
+    }
+
+    return () => {
+      if (sentinel) {
+        sentinel.release().catch(() => {});
+      }
+    };
+  }, []);
+
+  const scaleFactor = recipe.servings > 0 ? servings / recipe.servings : 1;
+
+  const toggleIngredient = (idx: number) => {
+    setCheckedIngredients((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  };
+
+  const toggleStep = (idx: number) => {
+    setCheckedSteps((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  };
+
+  const handleSendToShopping = async () => {
+    for (const ing of recipe.ingredients) {
+      const scaled =
+        ing.quantity !== null
+          ? `${Number((ing.quantity * scaleFactor).toFixed(1))} ${ing.unit}`.trim()
+          : ing.unit || "1";
+      await fetch("/api/shopping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: ing.name,
+          quantity: scaled,
+          aisle: ing.aisle || "otros",
+        }),
+      });
+    }
+    setShoppingSent(true);
+    setTimeout(() => setShoppingSent(false), 3000);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-stone-50 dark:bg-[#060b19] flex flex-col">
+      {/* Top Bar */}
+      <header className="h-16 px-4 lg:px-6 bg-white dark:bg-[#0f1b33] border-b border-stone-200/80 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <h2 className="text-lg lg:text-2xl font-bold truncate">{recipe.title}</h2>
+          {wakeLockActive && (
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+              <Monitor className="w-3.5 h-3.5" />
+              Pantalla encendida
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="min-h-[48px] px-4 rounded-xl bg-stone-100 hover:bg-stone-200 font-semibold text-sm flex items-center gap-2 shrink-0"
+        >
+          <X className="w-5 h-5" />
+          Salir
+        </button>
+      </header>
+
+      {/* Main 2-column body */}
+      <div className="flex-1 overflow-y-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1600px] w-full mx-auto">
+        {/* Left: Ingredients (1/3) */}
+        <aside className="lg:col-span-4 rounded-3xl bg-white border border-stone-200/80 p-5 flex flex-col gap-4 h-fit">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-lg font-bold">Ingredientes</h3>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setServings((s) => Math.max(1, s - 1))}
+                className="w-12 h-12 rounded-xl bg-stone-100 flex items-center justify-center"
+                aria-label="Menos raciones"
+              >
+                <Minus className="w-5 h-5" />
+              </button>
+              <span className="font-bold text-sm num-tabular px-1">
+                {servings} rac.
+              </span>
+              <button
+                type="button"
+                onClick={() => setServings((s) => s + 1)}
+                className="w-12 h-12 rounded-xl bg-stone-100 flex items-center justify-center"
+                aria-label="Más raciones"
+              >
+                <Plus className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {recipe.ingredients.map((ing, idx) => {
+              const checked = checkedIngredients.has(idx);
+              const qtyText =
+                ing.quantity !== null
+                  ? `${Number((ing.quantity * scaleFactor).toFixed(1))} ${ing.unit}`.trim()
+                  : ing.unit;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => toggleIngredient(idx)}
+                  className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-2xl border flex items-center gap-3 text-left transition-colors ${
+                    checked
+                      ? "bg-stone-100/60 border-stone-200/50 opacity-60"
+                      : "bg-stone-50 dark:bg-[#0a1326] border-stone-200/80"
+                  }`}
+                >
+                  {checked ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-stone-400 shrink-0" />
+                  )}
+                  <span
+                    className={`flex-1 font-medium text-base ${
+                      checked ? "line-through" : ""
+                    }`}
+                  >
+                    {ing.name}
+                  </span>
+                  {qtyText && (
+                    <span className="text-sm font-semibold text-stone-500 num-tabular shrink-0">
+                      {qtyText}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void handleSendToShopping()}
+            className="min-h-[52px] w-full rounded-2xl btn-primary font-semibold text-sm flex items-center justify-center gap-2"
+          >
+            <ShoppingCart className="w-5 h-5" />
+            {shoppingSent
+              ? "¡Ingredientes añadidos a la compra!"
+              : "Enviar ingredientes a la compra"}
+          </button>
+        </aside>
+
+        {/* Right: Steps (2/3) */}
+        <section className="lg:col-span-8 space-y-4">
+          <h3 className="text-lg font-bold px-1">Preparación paso a paso</h3>
+          {recipe.steps.map((step, idx) => {
+            const done = checkedSteps.has(idx);
+            return (
+              <div
+                key={idx}
+                className={`rounded-3xl bg-white border border-stone-200/80 p-5 lg:p-6 space-y-4 transition-opacity ${
+                  done ? "opacity-55" : ""
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleStep(idx)}
+                  className="w-full flex items-start gap-4 text-left"
+                >
+                  <span
+                    className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-base shrink-0 ${
+                      done
+                        ? "bg-emerald-500 text-white"
+                        : "bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19]"
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
+                  <p
+                    className={`text-xl lg:text-2xl leading-relaxed font-medium ${
+                      done ? "line-through" : ""
+                    }`}
+                  >
+                    {step.text}
+                  </p>
+                </button>
+
+                {step.timerMinutes && step.timerMinutes > 0 && (
+                  <div className="pl-14">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addTimer(
+                          step.timerMinutes!,
+                          `${recipe.title} (Paso ${idx + 1})`
+                        );
+                        setDrawerOpen(true);
+                      }}
+                      className="min-h-[48px] px-4 rounded-2xl bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/30 font-semibold text-base inline-flex items-center gap-2"
+                    >
+                      <Timer className="w-5 h-5" />
+                      Poner timer {step.timerMinutes} min
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      </div>
+    </div>
+  );
+}
