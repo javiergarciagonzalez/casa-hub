@@ -62,7 +62,7 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 - [x] **Tarea 14** — [`tasks/14-ambient-screensaver-and-settings.md`](./tasks/14-ambient-screensaver-and-settings.md)
   - Página de Ajustes (`/settings`: miembros, ubicación tiempo, feeds iCal, horario modo oscuro automático, PIN opcional) + **Modo Ambiente/Salvapantallas** por inactividad.
   - *Dependencias:* Tarea 03, 04, 11 | *Complejidad:* Media
-- [ ] **Tarea 15** — [`tasks/15-ipad-pwa-offline-and-polish.md`](./tasks/15-ipad-pwa-offline-and-polish.md)
+- [x] **Tarea 15** — [`tasks/15-ipad-pwa-offline-and-polish.md`](./tasks/15-ipad-pwa-offline-and-polish.md)
   - Iconos PWA, pulido responsive iPad landscape/portrait, manejo de estados vacíos/carga/error y suite de tests de integración en Vitest.
   - *Dependencias:* Tareas 01–14 | *Complejidad:* Baja-Media
 - [ ] **Tarea 16** — [`tasks/16-docker-and-nas-deployment.md`](./tasks/16-docker-and-nas-deployment.md)

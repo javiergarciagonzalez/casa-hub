@@ -107,7 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-stone-50 text-stone-900 flex flex-col lg:flex-row overflow-x-clip">
       {/* Desktop / iPad Landscape Side Rail */}
       <aside className="hidden lg:flex lg:flex-col lg:w-20 lg:fixed lg:inset-y-0 lg:left-0 z-30 bg-white border-r border-stone-200/80 py-3 items-center justify-between">
         <div className="flex flex-col items-center gap-1 w-full px-1.5 overflow-y-auto no-scrollbar">
