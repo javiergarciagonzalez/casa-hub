@@ -38,6 +38,7 @@ export interface VoiceCommandResult {
   message: string;
   parsed: ParsedVoiceCommand;
   data?: PantryItemDTO | PantryItemDTO[] | ShoppingItem | null;
+  engine?: "ollama" | "rules";
 }
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -91,6 +92,16 @@ const UNIT_MAP: Record<string, string> = {
   unidades: "ud",
   ud: "ud",
 };
+
+const VALID_INTENTS = new Set<VoiceIntent>([
+  "pantry_add",
+  "pantry_consume",
+  "pantry_query",
+  "shopping_add",
+  "shopping_check",
+]);
+
+const VALID_LOCATIONS = new Set(["fridge", "freezer", "pantry"]);
 
 export function normalizeText(text: string): string {
   return text
@@ -148,11 +159,13 @@ function extractQuantityAndUnit(text: string): {
   unit: string;
   itemText: string;
 } {
-  let working = text.trim();
+  let working = text
+    .trim()
+    .replace(/^(a|de|para|que)\s+/i, "")
+    .trim();
   let quantity: number | null = null;
   let unit = "ud";
 
-  // Match numeric or word quantity at the start: e.g. "2 litros de leche", "500 g pollo", "dos yogures"
   const tokens = working.split(" ").filter(Boolean);
   if (tokens.length > 0) {
     const first = tokens[0];
@@ -180,7 +193,7 @@ function extractQuantityAndUnit(text: string): {
   working = tokens.join(" ");
   working = working
     .replace(/^(de comida|comida|algo de|un poco de|unos pocos de)\s+/i, "")
-    .replace(/^(el|la|los|las|un|una|unos|unas|de)\s+/i, "")
+    .replace(/^(el|la|los|las|un|una|unos|unas|de|a)\s+/i, "")
     .replace(/\s+(de comida)$/i, "")
     .trim();
 
@@ -190,7 +203,6 @@ function extractQuantityAndUnit(text: string): {
 export function parseVoiceCommand(rawText: string): ParsedVoiceCommand {
   let norm = normalizeText(rawText);
 
-  // Strip wake words and polite fillers
   norm = norm
     .replace(/^(oye |hey )?(alexa|siri|casahub|casa hub)\s+/i, "")
     .replace(/^(por favor|porfa)\s+/i, "")
@@ -198,9 +210,8 @@ export function parseVoiceCommand(rawText: string): ParsedVoiceCommand {
     .trim();
 
   const { location, cleaned: afterLoc } = extractLocation(norm);
-  let text = afterLoc;
+  const text = afterLoc;
 
-  // 1. Query intent
   if (
     /^(que hay|cuanto|cuanta|cuantos|cuantas|dime que hay)\b/.test(text) ||
     (/\b(queda|quedan)\b/.test(text) && /^(cuanto|cuanta|cuantos|cuantas|hay|tenemos)\b/.test(text))
@@ -221,7 +232,6 @@ export function parseVoiceCommand(rawText: string): ParsedVoiceCommand {
     };
   }
 
-  // 2. Shopping check intent
   if (/^(ya compre|ya he comprado|tachar|tacha|marca como comprado)\b/.test(text)) {
     const rest = text
       .replace(/^(ya compre|ya he comprado|tachar|tacha|marca como comprado)\s+/i, "")
@@ -239,7 +249,6 @@ export function parseVoiceCommand(rawText: string): ParsedVoiceCommand {
     };
   }
 
-  // 3. Shopping add intent
   const isShoppingContext =
     /\b(a la compra|en la compra|a la lista|en la lista|lista de la compra|para comprar)\b/.test(
       text
@@ -248,7 +257,10 @@ export function parseVoiceCommand(rawText: string): ParsedVoiceCommand {
   if (isShoppingContext) {
     const rest = text
       .replace(/\b(a la compra|en la compra|a la lista|en la lista|lista de la compra|para comprar)\b/gi, " ")
-      .replace(/^(apunta|anade|pon|mete|falta|faltan|hay que comprar|necesitamos|necesito comprar|compra)\s+(que\s+)?/i, "")
+      .replace(
+        /^(apunta|apunte|anade|anada|pon|ponga|mete|meta|falta|faltan|hay que comprar|necesitamos|necesito comprar|compra)\s+(que\s+)?/i,
+        ""
+      )
       .replace(/\s+/g, " ")
       .trim();
     const { quantity, unit, itemText } = extractQuantityAndUnit(rest);
@@ -263,12 +275,11 @@ export function parseVoiceCommand(rawText: string): ParsedVoiceCommand {
     };
   }
 
-  // 4. Pantry consume / delete intent
   const consumePrefix =
-    /^(apunta que )?(hemos comido|nos hemos comido|me he comido|comimos|hemos cenado|hemos gastado|gastamos|se ha acabado|se acabaron|se acabo|ya no hay|no queda|no quedan|borra|borrar|elimina|eliminar|quita|quitar|saca|sacar)\b/;
+    /^(apunta que |apunte que )?(hemos comido|nos hemos comido|me he comido|comimos|hemos cenado|hemos gastado|gastamos|se ha acabado|se acabaron|se acabo|ya no hay|no queda|no quedan|borra|borre|borrar|elimina|elimine|eliminar|quita|quite|quitar|saca|saque|sacar)\b/;
   if (consumePrefix.test(text)) {
     const isExplicitDelete =
-      /^(apunta que )?(se ha acabado|se acabaron|se acabo|ya no hay|no queda|no quedan|borra|borrar|elimina|eliminar|quita|quitar|saca|sacar)\b/.test(
+      /^(apunta que |apunte que )?(se ha acabado|se acabaron|se acabo|ya no hay|no queda|no quedan|borra|borre|borrar|elimina|elimine|eliminar|quita|quite|quitar|saca|saque|sacar)\b/.test(
         text
       );
     const rest = text.replace(consumePrefix, "").trim();
@@ -284,11 +295,10 @@ export function parseVoiceCommand(rawText: string): ParsedVoiceCommand {
     };
   }
 
-  // 5. Pantry add intent
   const addPrefix =
-    /^(apunta que hay|apunta que tenemos|apunta que queda|apunta|anade|anadir|mete|meter|guarda|guardar|pon|poner|hay|tenemos|hemos comprado|compre)\b/;
+    /^(apunta que hay|apunte que hay|apunta que tenemos|apunta que queda|apunta|apunte|anade|anada|anadir|mete|meta|meter|guarda|guarde|guardar|pon|ponga|poner|hay|tenemos|hemos comprado|compre)\b/;
   if (addPrefix.test(text)) {
-    const rest = text.replace(addPrefix, "").replace(/^que\s+/i, "").trim();
+    const rest = text.replace(addPrefix, "").replace(/^(que|a)\s+/i, "").trim();
     const { quantity, unit, itemText } = extractQuantityAndUnit(rest);
     return {
       intent: "pantry_add",
@@ -319,17 +329,14 @@ function findMatchingPantryItem(
   const normTarget = normalizeText(targetName);
   const singularTarget = singularizeSimple(normTarget);
 
-  // 1. Exact normalized match
   const exact = items.find((i) => normalizeText(i.name) === normTarget);
   if (exact) return exact;
 
-  // 2. Singular/plural match
   const singular = items.find(
     (i) => singularizeSimple(normalizeText(i.name)) === singularTarget
   );
   if (singular) return singular;
 
-  // 3. Substring match
   return items.find((i) => {
     const n = normalizeText(i.name);
     return n.includes(normTarget) || normTarget.includes(n);
@@ -342,12 +349,11 @@ function locationLabel(loc: string): string {
   return "la despensa";
 }
 
-export function executeVoiceCommand(
-  rawText: string,
-  db: CasaHubDb = getDb()
+export function executeParsedCommand(
+  parsed: ParsedVoiceCommand,
+  db: CasaHubDb = getDb(),
+  engine: "ollama" | "rules" = "rules"
 ): VoiceCommandResult {
-  const parsed = parseVoiceCommand(rawText);
-
   if (parsed.intent === "unknown" || (!parsed.itemName && parsed.intent !== "pantry_query")) {
     return {
       ok: false,
@@ -356,6 +362,7 @@ export function executeVoiceCommand(
         'No entendí el comando. Prueba con: "apunta que hay pollo", "hemos comido pollo" o "apunta leche a la compra".',
       parsed,
       data: null,
+      engine,
     };
   }
 
@@ -376,6 +383,7 @@ export function executeVoiceCommand(
         message: `Actualizado ${match.name}: ahora hay ${updated?.quantity ?? match.quantity + qtyToAdd} ${match.unit} en ${locationLabel(match.location)}.`,
         parsed,
         data: updated,
+        engine,
       };
     }
 
@@ -394,6 +402,7 @@ export function executeVoiceCommand(
       message: `Apuntado ${created.quantity} ${created.unit} de ${created.name} en ${locationLabel(created.location)}.`,
       parsed,
       data: created,
+      engine,
     };
   }
 
@@ -408,6 +417,7 @@ export function executeVoiceCommand(
         message: `No encontré "${parsed.itemName}" en el inventario.`,
         parsed,
         data: null,
+        engine,
       };
     }
 
@@ -420,6 +430,7 @@ export function executeVoiceCommand(
         message: `He quitado ${match.name} de ${locationLabel(match.location)}.`,
         parsed,
         data: match,
+        engine,
       };
     }
 
@@ -434,6 +445,7 @@ export function executeVoiceCommand(
       message: `Anotado: quedan ${updated?.quantity ?? 0} ${match.unit} de ${match.name}.`,
       parsed,
       data: updated,
+      engine,
     };
   }
 
@@ -457,6 +469,7 @@ export function executeVoiceCommand(
       message: `Añadido ${item.name} (${item.quantity}) a la lista de la compra.`,
       parsed,
       data: item,
+      engine,
     };
   }
 
@@ -478,6 +491,7 @@ export function executeVoiceCommand(
         message: `No encontré "${parsed.itemName}" pendiente en la lista de la compra.`,
         parsed,
         data: null,
+        engine,
       };
     }
 
@@ -488,10 +502,10 @@ export function executeVoiceCommand(
       message: `Marcado ${match.name} como comprado.`,
       parsed,
       data: updated,
+      engine,
     };
   }
 
-  // pantry_query
   const allItems = listPantryItems("all", db);
   if (parsed.itemName) {
     const match = findMatchingPantryItem(allItems, parsed.itemName);
@@ -502,6 +516,7 @@ export function executeVoiceCommand(
         message: `No tienes ${parsed.itemName} en el inventario.`,
         parsed,
         data: null,
+        engine,
       };
     }
     return {
@@ -510,6 +525,7 @@ export function executeVoiceCommand(
       message: `Tienes ${match.quantity} ${match.unit} de ${match.name} en ${locationLabel(match.location)}.`,
       parsed,
       data: match,
+      engine,
     };
   }
 
@@ -525,6 +541,7 @@ export function executeVoiceCommand(
       message: `No hay productos registrados en ${locationLabel(parsed.location)}.`,
       parsed,
       data: [],
+      engine,
     };
   }
 
@@ -538,5 +555,131 @@ export function executeVoiceCommand(
     message: `En ${locationLabel(parsed.location)} hay: ${summary}${filtered.length > 6 ? ` y ${filtered.length - 6} más` : ""}.`,
     parsed,
     data: filtered,
+    engine,
   };
+}
+
+export function executeVoiceCommand(
+  rawText: string,
+  db: CasaHubDb = getDb()
+): VoiceCommandResult {
+  const parsed = parseVoiceCommand(rawText);
+  return executeParsedCommand(parsed, db, "rules");
+}
+
+const SYSTEM_PROMPT = `Eres el analizador de órdenes de cocina de CasaHub. Convierte la frase del usuario en JSON con la clave "actions" (array de acciones).
+Cada acción debe tener exactamente estos campos:
+- intent: "pantry_add" | "pantry_consume" | "pantry_query" | "shopping_add" | "shopping_check"
+- itemName: nombre limpio del producto en español, capitalizado, SIN verbos, SIN artículos ni preposiciones al principio ("Filetes de ternera", "Leche", "Papel de cocina")
+- quantity: número (ej: 4, 2, 0.5) o null si no se especifica
+- unit: "ud" | "L" | "ml" | "kg" | "g" | "paquetes" | "botellas" | "latas" | "briks" | "cajas" | "bolsas"
+- location: "fridge" | "freezer" | "pantry" ("nevera"->fridge, "congelador"->freezer, "despensa"->pantry)
+- consumeAll: boolean (true si se acabó o pide borrar/quitar todo sin cantidad)`;
+
+async function parseWithOllama(rawText: string): Promise<ParsedVoiceCommand[] | null> {
+  const ollamaUrl = process.env.OLLAMA_URL || "http://ollama:11434";
+  const model = process.env.OLLAMA_MODEL || "qwen2.5:3b";
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+
+  try {
+    const res = await fetch(`${ollamaUrl.replace(/\/$/, "")}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model,
+        stream: false,
+        format: "json",
+        keep_alive: "30m",
+        options: { temperature: 0, num_predict: 200 },
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: rawText },
+        ],
+      }),
+    });
+
+    if (!res.ok) return null;
+    const json = (await res.json()) as { message?: { content?: string } };
+    const content = json?.message?.content;
+    if (!content) return null;
+
+    const parsedJson = JSON.parse(content) as {
+      actions?: Array<{
+        intent?: string;
+        itemName?: string;
+        quantity?: number | null;
+        unit?: string;
+        location?: string;
+        consumeAll?: boolean;
+      }>;
+    };
+
+    if (!Array.isArray(parsedJson?.actions) || parsedJson.actions.length === 0) {
+      return null;
+    }
+
+    const actions: ParsedVoiceCommand[] = [];
+    for (const act of parsedJson.actions) {
+      const intent = VALID_INTENTS.has(act.intent as VoiceIntent)
+        ? (act.intent as VoiceIntent)
+        : "unknown";
+      if (intent === "unknown") continue;
+
+      const rawName = typeof act.itemName === "string" ? act.itemName.trim() : "";
+      const cleanName = capitalizeName(
+        rawName.replace(/^(el|la|los|las|un|una|unos|unas|de|a)\s+/i, "")
+      );
+      if (!cleanName && intent !== "pantry_query") continue;
+
+      const location = VALID_LOCATIONS.has(act.location ?? "")
+        ? (act.location as "fridge" | "freezer" | "pantry")
+        : "pantry";
+
+      const qty =
+        typeof act.quantity === "number" && Number.isFinite(act.quantity) && act.quantity > 0
+          ? act.quantity
+          : null;
+
+      actions.push({
+        intent,
+        itemName: cleanName,
+        quantity: qty,
+        unit: typeof act.unit === "string" && act.unit.trim() ? act.unit.trim() : "ud",
+        location,
+        consumeAll: Boolean(act.consumeAll),
+        rawText,
+      });
+    }
+
+    return actions.length > 0 ? actions : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function executeVoiceCommandSmart(
+  rawText: string,
+  db: CasaHubDb = getDb()
+): Promise<VoiceCommandResult> {
+  const llmActions = await parseWithOllama(rawText);
+
+  if (llmActions && llmActions.length > 0) {
+    const results = llmActions.map((act) => executeParsedCommand(act, db, "ollama"));
+    const anyOk = results.some((r) => r.ok);
+    return {
+      ok: anyOk,
+      intent: results[0].intent,
+      message: results.map((r) => r.message).join(" "),
+      parsed: results[0].parsed,
+      data: results[0].data,
+      engine: "ollama",
+    };
+  }
+
+  return executeVoiceCommand(rawText, db);
 }

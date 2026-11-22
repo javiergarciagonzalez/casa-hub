@@ -39,6 +39,12 @@ describe("voice-commands", () => {
     const queryCmd = parseVoiceCommand("¿Qué hay en la nevera?");
     expect(queryCmd.intent).toBe("pantry_query");
     expect(queryCmd.location).toBe("fridge");
+
+    const steakCmd = parseVoiceCommand("Añade a cuatro filetes de ternera en el congelador");
+    expect(steakCmd.intent).toBe("pantry_add");
+    expect(steakCmd.itemName).toBe("Filetes de ternera");
+    expect(steakCmd.quantity).toBe(4);
+    expect(steakCmd.location).toBe("freezer");
   });
 
   it("executes add, partial consume, delete, and shopping commands against SQLite", () => {

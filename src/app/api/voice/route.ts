@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { executeVoiceCommand } from "@/lib/voice-commands";
+import { executeVoiceCommandSmart } from "@/lib/voice-commands";
 
 export async function POST(req: Request) {
   try {
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = executeVoiceCommand(rawText);
+    const result = await executeVoiceCommandSmart(rawText);
     return NextResponse.json(result, { status: result.ok ? 200 : 422 });
   } catch (error) {
     return NextResponse.json(
