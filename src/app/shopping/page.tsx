@@ -52,6 +52,11 @@ export default function ShoppingPage() {
 
   useEffect(() => {
     void loadShopping();
+    const onVoiceUpdate = () => {
+      void loadShopping();
+    };
+    window.addEventListener("casahub:voice-updated", onVoiceUpdate);
+    return () => window.removeEventListener("casahub:voice-updated", onVoiceUpdate);
   }, [loadShopping]);
 
   const handleNameChange = (val: string) => {

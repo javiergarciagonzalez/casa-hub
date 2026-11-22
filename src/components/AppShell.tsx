@@ -22,6 +22,7 @@ import {
 import { useApp } from "@/context/AppContext";
 import { ActiveTimersBar } from "@/components/ActiveTimersBar";
 import { AmbientScreensaver } from "@/components/AmbientScreensaver";
+import { VoiceCommandButton } from "@/components/VoiceCommandModal";
 
 interface NavItem {
   href: string;
@@ -157,6 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <VoiceCommandButton />
             <ActiveTimersBar />
 
             <button

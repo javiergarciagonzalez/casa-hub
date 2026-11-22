@@ -65,6 +65,11 @@ export default function PantryPage() {
 
   useEffect(() => {
     void loadPantry();
+    const onVoiceUpdate = () => {
+      void loadPantry();
+    };
+    window.addEventListener("casahub:voice-updated", onVoiceUpdate);
+    return () => window.removeEventListener("casahub:voice-updated", onVoiceUpdate);
   }, [loadPantry]);
 
   const showToast = (msg: string) => {
