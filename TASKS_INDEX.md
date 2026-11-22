@@ -8,7 +8,7 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 
 ## Fase 1: Base, Stack y Layout iPad
 
-- [ ] **Tarea 01** — [`tasks/01-project-scaffold.md`](./tasks/01-project-scaffold.md)
+- [x] **Tarea 01** — [`tasks/01-project-scaffold.md`](./tasks/01-project-scaffold.md)
   - Scaffold Next.js 15 + React 19 + TS + Tailwind 3.4 + Drizzle + `better-sqlite3` + Vitest + `globals.css` (Light/Dark) + `/api/health` + PWA manifest.
   - *Dependencias:* Ninguna | *Complejidad:* Baja
 - [ ] **Tarea 02** — [`tasks/02-database-schema-and-seed.md`](./tasks/02-database-schema-and-seed.md)
