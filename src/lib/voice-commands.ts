@@ -572,8 +572,8 @@ Cada acción debe tener exactamente estos campos:
 - intent: "pantry_add" | "pantry_consume" | "pantry_query" | "shopping_add" | "shopping_check"
 - itemName: nombre limpio del producto en español, capitalizado, SIN verbos, SIN artículos ni preposiciones al principio ("Filetes de ternera", "Leche", "Papel de cocina")
 - quantity: número (ej: 4, 2, 0.5) o null si no se especifica
-- unit: "ud" | "L" | "ml" | "kg" | "g" | "paquetes" | "botellas" | "latas" | "briks" | "cajas" | "bolsas"
-- location: "fridge" | "freezer" | "pantry" ("nevera"->fridge, "congelador"->freezer, "despensa"->pantry)
+- unit: "ud" | "L" | "ml" | "kg" | "g" | "paquetes" | "botellas" | "latas" | "briks" | "cajas" | "bolsas". IMPORTANTE: si el usuario NO dice explícitamente una unidad o envase (como litros, kilos, paquetes, latas, etc.), usa SIEMPRE "ud" (por ejemplo, "4 filetes de ternera" -> quantity: 4, unit: "ud").
+- location: "fridge" | "freezer" | "pantry" ("nevera"->fridge, "congelador"->freezer, "despensa"->pantry). Si dice congelador usa "freezer".
 - consumeAll: boolean (true si se acabó o pide borrar/quitar todo sin cantidad)`;
 
 async function parseWithOllama(rawText: string): Promise<ParsedVoiceCommand[] | null> {
