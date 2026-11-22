@@ -38,7 +38,7 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 - [x] **Tarea 08** — [`tasks/08-recipes-and-cooking-mode.md`](./tasks/08-recipes-and-cooking-mode.md)
   - Recetario (`/recipes`), importador de recetas desde URL (`JSON-LD` en `/api/recipes/import`), escalador de raciones y **Modo Cocina** a pantalla completa con Wake Lock y timers integrados.
   - *Dependencias:* Tarea 02, 03, 05 | *Complejidad:* Media-Alta
-- [ ] **Tarea 09** — [`tasks/09-weekly-meal-planner.md`](./tasks/09-weekly-meal-planner.md)
+- [x] **Tarea 09** — [`tasks/09-weekly-meal-planner.md`](./tasks/09-weekly-meal-planner.md)
   - Planificador semanal (`/meals`) Lunes–Domingo (Desayuno/Comida/Cena), asignación de receta o texto libre, copiar semana anterior y botón **"Enviar ingredientes a la lista de compra"**.
   - *Dependencias:* Tarea 07, 08 | *Complejidad:* Media
 - [ ] **Tarea 10** — [`tasks/10-pantry-and-expiry-tracker.md`](./tasks/10-pantry-and-expiry-tracker.md)
