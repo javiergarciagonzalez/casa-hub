@@ -53,7 +53,7 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 - [x] **Tarea 12** — [`tasks/12-chores-and-routines.md`](./tasks/12-chores-and-routines.md)
   - Tareas y rutinas (`/chores`) estilo Hearth Display (Mañana/Noche/Semanal/Mascota Neo 🐶), rachas, historial y completado en 1 toque.
   - *Dependencias:* Tarea 02, 03 | *Complejidad:* Baja-Media
-- [ ] **Tarea 13** — [`tasks/13-noticeboard-and-home-info.md`](./tasks/13-noticeboard-and-home-info.md)
+- [x] **Tarea 13** — [`tasks/13-noticeboard-and-home-info.md`](./tasks/13-noticeboard-and-home-info.md)
   - Tablón de notas adhesivas (`/notes`) con fijado al inicio + panel "Datos útiles de casa" (Wi-Fi con QR SVG puro, teléfonos útiles/veterinario, calendario de basuras).
   - *Dependencias:* Tarea 02, 03 | *Complejidad:* Baja-Media
 
