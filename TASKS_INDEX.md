@@ -14,7 +14,7 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 - [x] **Tarea 02** — [`tasks/02-database-schema-and-seed.md`](./tasks/02-database-schema-and-seed.md)
   - Esquema completo en `src/db/schema.ts`, inicialización WAL idempotente + datos semilla en `src/db/index.ts`, repositorios base (`settings`, `members`) y tests unitarios.
   - *Dependencias:* Tarea 01 | *Complejidad:* Media
-- [ ] **Tarea 03** — [`tasks/03-ipad-shell-and-navigation.md`](./tasks/03-ipad-shell-and-navigation.md)
+- [x] **Tarea 03** — [`tasks/03-ipad-shell-and-navigation.md`](./tasks/03-ipad-shell-and-navigation.md)
   - `AppContext` (tema, modo noche automático, miembro activo, modo ambiente), `AppShell` (rail lateral iPad + barra inferior móvil + cabecera) y páginas placeholder.
   - *Dependencias:* Tarea 01, 02 | *Complejidad:* Baja-Media
 

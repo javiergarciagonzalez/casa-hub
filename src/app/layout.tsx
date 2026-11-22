@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { AppProvider } from "@/context/AppContext";
+import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
   title: "CasaHub",
@@ -26,7 +28,9 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <body className="min-h-screen bg-stone-50 text-stone-900 antialiased">
-        {children}
+        <AppProvider>
+          <AppShell>{children}</AppShell>
+        </AppProvider>
       </body>
     </html>
   );

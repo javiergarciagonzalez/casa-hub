@@ -1,8 +1,10 @@
 export default function HomePage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-6">
-      <h1 className="text-3xl font-bold">CasaHub</h1>
-      <p className="mt-2 text-stone-500">Centro de control doméstico</p>
-    </main>
+    <div className="rounded-2xl bg-white border border-stone-200/80 p-6 shadow-sm">
+      <h2 className="text-2xl font-bold">Bienvenido a CasaHub</h2>
+      <p className="mt-2 text-stone-500">
+        Centro de control doméstico para la cocina. Usa el menú lateral para navegar por las secciones.
+      </p>
+    </div>
   );
 }
