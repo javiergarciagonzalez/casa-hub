@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Timer, Play, Pause, RotateCcw, Trash2, Plus, X, BellRing } from "lucide-react";
 import { useTimers } from "@/context/TimerContext";
 import { formatCountdown } from "@/lib/timer-utils";
@@ -20,8 +21,13 @@ export function ActiveTimersBar() {
     dismissFinished,
   } = useTimers();
 
+  const [mounted, setMounted] = useState(false);
   const [customLabel, setCustomLabel] = useState("");
   const [customMinutes, setCustomMinutes] = useState("10");
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const finishedTimers = timers.filter((t) => t.status === "finished");
   const runningTimers = timers.filter((t) => t.status === "running");
@@ -78,11 +84,13 @@ export function ActiveTimersBar() {
       )}
 
       {/* Drawer / Modal */}
-      {isDrawerOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 flex justify-end"
-          onClick={() => setDrawerOpen(false)}
-        >
+      {mounted &&
+        isDrawerOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex justify-end"
+            onClick={() => setDrawerOpen(false)}
+          >
           <div
             className="w-full max-w-md bg-white h-full shadow-2xl border-l border-stone-200/80 flex flex-col"
             onClick={(e) => e.stopPropagation()}
@@ -263,8 +271,9 @@ export function ActiveTimersBar() {
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </>
   );
 }
