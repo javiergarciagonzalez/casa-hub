@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { ActiveTimersBar } from "@/components/ActiveTimersBar";
 
 interface NavItem {
   href: string;
@@ -133,8 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Slot reservado para pill de temporizadores activos (Tarea 05) */}
-            <div id="header-timers-slot" className="flex items-center" />
+            <ActiveTimersBar />
 
             <button
               type="button"

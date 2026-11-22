@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
+import { TimerProvider } from "@/context/TimerContext";
 import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
@@ -29,7 +30,9 @@ export default function RootLayout({
     <html lang="es" suppressHydrationWarning>
       <body className="min-h-screen bg-stone-50 text-stone-900 antialiased">
         <AppProvider>
-          <AppShell>{children}</AppShell>
+          <TimerProvider>
+            <AppShell>{children}</AppShell>
+          </TimerProvider>
         </AppProvider>
       </body>
     </html>
