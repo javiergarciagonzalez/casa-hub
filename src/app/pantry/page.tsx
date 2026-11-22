@@ -210,15 +210,24 @@ export default function PantryPage() {
                 className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-5 flex flex-col justify-between gap-4"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="text-lg font-bold truncate">{item.name}</h2>
-                    <span className="text-xs font-medium text-stone-500">
-                      {item.location === "fridge"
-                        ? "❄️ Nevera"
-                        : item.location === "freezer"
-                        ? "🧊 Congelador"
-                        : "🥫 Despensa"}
-                    </span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    {item.image_url && (
+                      <img
+                        src={item.image_url}
+                        alt={item.name}
+                        className="w-11 h-11 rounded-xl object-cover bg-white shrink-0 border border-stone-200/60"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <h2 className="text-lg font-bold truncate">{item.name}</h2>
+                      <span className="text-xs font-medium text-stone-500">
+                        {item.location === "fridge"
+                          ? "❄️ Nevera"
+                          : item.location === "freezer"
+                          ? "🧊 Congelador"
+                          : "🥫 Despensa"}
+                      </span>
+                    </div>
                   </div>
 
                   {badge && (

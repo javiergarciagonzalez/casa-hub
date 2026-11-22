@@ -98,7 +98,7 @@ export function CookingModeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-50 dark:bg-[#060b19] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-[#eef3f9]/95 dark:bg-[#060b19]/95 backdrop-blur-2xl flex flex-col">
       {/* Top Bar */}
       <header className="h-16 px-4 lg:px-6 bg-white dark:bg-[#0f1b33] border-b border-stone-200/80 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">

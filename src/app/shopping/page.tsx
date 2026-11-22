@@ -23,6 +23,7 @@ interface ShoppingItemDTO {
   aisle: string;
   is_checked: number;
   is_staple: number;
+  image_url?: string | null;
   notes: string | null;
 }
 
@@ -285,6 +286,13 @@ export default function ShoppingPage() {
                       className="flex-1 min-h-[56px] px-3.5 py-2 flex items-center gap-3 text-left"
                     >
                       <Circle className="w-6 h-6 text-stone-400 shrink-0" />
+                      {item.image_url && (
+                        <img
+                          src={item.image_url}
+                          alt={item.name}
+                          className="w-9 h-9 rounded-lg object-cover bg-white shrink-0 border border-stone-200/60"
+                        />
+                      )}
                       <span className="font-semibold text-base flex-1 truncate">
                         {item.name}
                       </span>

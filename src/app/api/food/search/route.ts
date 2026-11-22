@@ -34,12 +34,12 @@ export async function GET(req: Request) {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    const timeout = setTimeout(() => controller.abort(), 6000);
 
     try {
-      const apiUrl = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
+      const apiUrl = `https://es.openfoodfacts.org/api/v2/search?q=${encodeURIComponent(
         q
-      )}&search_simple=1&action=process&json=1&page_size=8&lc=es&cc=es`;
+      )}&fields=product_name,product_name_es,brands,image_front_small_url,image_front_url&page_size=10`;
       const res = await fetch(apiUrl, {
         signal: controller.signal,
         headers: { "User-Agent": "CasaHub/1.0 (local NAS kitchen app)" },

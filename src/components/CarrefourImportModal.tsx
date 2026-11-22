@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, ShoppingBag, Sparkles, Trash2, X } from "lucide-react";
+import { AISLE_MAP, type AisleKey } from "@/lib/aisles";
 
 interface FavoriteProductDTO {
   id: number;
@@ -163,7 +164,8 @@ export function CarrefourImportButton({ onAddedToShopping }: Props) {
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium truncate">{fav.name}</p>
                           <p className="text-xs text-stone-500">
-                            Comprado {fav.purchase_count}× · {fav.source}
+                            {AISLE_MAP[fav.aisle as AisleKey]?.label || fav.aisle}
+                            {fav.purchase_count > 1 ? ` · ${fav.purchase_count}×` : ""}
                           </p>
                         </div>
                         <button
