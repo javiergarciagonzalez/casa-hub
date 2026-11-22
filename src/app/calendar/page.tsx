@@ -1,8 +1,541 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  X,
+  Trash2,
+  MapPin,
+  Calendar as CalendarIcon,
+} from "lucide-react";
+import { useApp } from "@/context/AppContext";
+import type { UnifiedCalendarEvent } from "@/lib/repos/calendar";
+import { getTodayIsoDate } from "@/lib/formatters";
+
+type CalendarView = "week" | "day" | "month";
+
+function toIso(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function getMonday(d: Date): Date {
+  const c = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = c.getDay();
+  c.setDate(c.getDate() + (day === 0 ? -6 : 1 - day));
+  return c;
+}
+
 export default function CalendarPage() {
+  const { members } = useApp();
+  const [view, setView] = useState<CalendarView>("week");
+  const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
+  const [selectedMemberId, setSelectedMemberId] = useState<number | null>(null);
+  const [events, setEvents] = useState<UnifiedCalendarEvent[]>([]);
+
+  // Create / View Event Modal
+  const [createOpen, setCreateOpen] = useState(false);
+  const [viewingEvent, setViewingEvent] = useState<UnifiedCalendarEvent | null>(null);
+  const [title, setTitle] = useState("");
+  const [dateStr, setDateStr] = useState(() => getTodayIsoDate());
+  const [timeStr, setTimeStr] = useState("10:00");
+  const [allDay, setAllDay] = useState(false);
+  const [memberId, setMemberId] = useState<string>("");
+  const [location, setLocation] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const todayIso = useMemo(() => getTodayIsoDate(), []);
+
+  const range = useMemo(() => {
+    if (view === "day") {
+      const iso = toIso(anchorDate);
+      return { start: iso, end: iso, days: [new Date(anchorDate)] };
+    }
+    if (view === "week") {
+      const mon = getMonday(anchorDate);
+      const days = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(mon);
+        d.setDate(d.getDate() + i);
+        return d;
+      });
+      return { start: toIso(days[0]), end: toIso(days[6]), days };
+    }
+    // Month
+    const firstOfMonth = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1);
+    const gridStart = getMonday(firstOfMonth);
+    const days = Array.from({ length: 35 }, (_, i) => {
+      const d = new Date(gridStart);
+      d.setDate(d.getDate() + i);
+      return d;
+    });
+    return { start: toIso(days[0]), end: toIso(days[days.length - 1]), days };
+  }, [view, anchorDate]);
+
+  const loadEvents = useCallback(async () => {
+    const params = new URLSearchParams({
+      start: range.start,
+      end: range.end,
+    });
+    if (selectedMemberId) params.set("memberId", String(selectedMemberId));
+    const res = await fetch(`/api/calendar/events?${params.toString()}`, {
+      cache: "no-store",
+    });
+    if (res.ok) {
+      setEvents((await res.json()) as UnifiedCalendarEvent[]);
+    }
+  }, [range.start, range.end, selectedMemberId]);
+
+  useEffect(() => {
+    void loadEvents();
+  }, [loadEvents]);
+
+  const navigate = (dir: -1 | 1) => {
+    setAnchorDate((prev) => {
+      const next = new Date(prev);
+      if (view === "day") next.setDate(next.getDate() + dir);
+      else if (view === "week") next.setDate(next.getDate() + dir * 7);
+      else next.setMonth(next.getMonth() + dir);
+      return next;
+    });
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    const start_at = allDay ? dateStr : `${dateStr}T${timeStr}:00`;
+    const res = await fetch("/api/calendar/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: title.trim(),
+        start_at,
+        all_day: allDay,
+        member_id: memberId ? Number(memberId) : null,
+        location: location.trim() || null,
+        notes: notes.trim() || null,
+      }),
+    });
+    if (res.ok) {
+      setTitle("");
+      setLocation("");
+      setNotes("");
+      setCreateOpen(false);
+      void loadEvents();
+    }
+  };
+
+  const handleDeleteLocal = async (numericId: number) => {
+    await fetch(`/api/calendar/events/${numericId}`, { method: "DELETE" });
+    setViewingEvent(null);
+    void loadEvents();
+  };
+
+  const headerLabel = useMemo(() => {
+    if (view === "day") {
+      return anchorDate.toLocaleDateString("es-ES", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      });
+    }
+    return anchorDate.toLocaleDateString("es-ES", {
+      month: "long",
+      year: "numeric",
+    });
+  }, [anchorDate, view]);
+
   return (
-    <div className="rounded-2xl bg-white border border-stone-200/80 p-6 shadow-sm">
-      <h2 className="text-xl font-semibold">Agenda Familiar</h2>
-      <p className="mt-2 text-stone-500">Calendario de casa y feeds iCal externos.</p>
+    <div className="space-y-5">
+      {/* Top Bar */}
+      <div className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="min-h-[48px] min-w-[48px] rounded-2xl bg-stone-100 flex items-center justify-center"
+            aria-label="Anterior"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setAnchorDate(new Date())}
+            className="min-h-[48px] px-4 rounded-2xl bg-stone-100 font-semibold text-sm"
+          >
+            Hoy
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(1)}
+            className="min-h-[48px] min-w-[48px] rounded-2xl bg-stone-100 flex items-center justify-center"
+            aria-label="Siguiente"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+          <h2 className="ml-2 text-lg font-bold capitalize">{headerLabel}</h2>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-2xl bg-stone-100 p-1">
+            {(
+              [
+                { k: "day", l: "Día" },
+                { k: "week", l: "Semana" },
+                { k: "month", l: "Mes" },
+              ] as const
+            ).map((v) => (
+              <button
+                key={v.k}
+                type="button"
+                onClick={() => setView(v.k)}
+                className={`min-h-[40px] px-3.5 rounded-xl text-sm font-semibold transition-colors ${
+                  view === v.k
+                    ? "bg-white dark:bg-[#162647] shadow-sm"
+                    : "text-stone-500"
+                }`}
+              >
+                {v.l}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDateStr(toIso(anchorDate));
+              setCreateOpen(true);
+            }}
+            className="min-h-[48px] px-4 rounded-2xl btn-primary font-semibold text-sm flex items-center gap-2"
+          >
+            <Plus className="w-5 h-5" />
+            Nuevo evento
+          </button>
+        </div>
+      </div>
+
+      {/* Member Filter Chips */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setSelectedMemberId(null)}
+          className={`min-h-[48px] px-4 rounded-2xl border text-sm font-semibold ${
+            selectedMemberId === null
+              ? "bg-stone-900 text-white border-stone-900 dark:bg-[#B6EADA] dark:text-[#060b19]"
+              : "bg-white border-stone-200/80 text-stone-700"
+          }`}
+        >
+          Todos
+        </button>
+        {members.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => setSelectedMemberId(m.id)}
+            className={`min-h-[48px] px-4 rounded-2xl border text-sm font-semibold flex items-center gap-2 ${
+              selectedMemberId === m.id
+                ? "bg-stone-900 text-white border-stone-900 dark:bg-[#B6EADA] dark:text-[#060b19]"
+                : "bg-white border-stone-200/80 text-stone-700"
+            }`}
+          >
+            <span>{m.avatar_emoji}</span>
+            <span>{m.name}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Views */}
+      {view === "day" && (
+        <section className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-5 space-y-3">
+          {events.length === 0 ? (
+            <div className="py-10 text-center text-stone-500 space-y-2">
+              <CalendarIcon className="w-10 h-10 mx-auto text-stone-400" />
+              <p>No hay eventos para este día.</p>
+            </div>
+          ) : (
+            events.map((ev) => (
+              <button
+                key={ev.id}
+                type="button"
+                onClick={() => setViewingEvent(ev)}
+                className="w-full min-h-[64px] p-4 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 flex items-center gap-4 text-left"
+              >
+                <span
+                  className="w-2 self-stretch rounded-full shrink-0"
+                  style={{ backgroundColor: ev.color }}
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold text-base truncate">{ev.title}</p>
+                  <p className="text-xs text-stone-500 num-tabular">
+                    {ev.all_day ? "Todo el día" : ev.start_at.slice(11, 16)}
+                    {ev.member_name ? ` · ${ev.member_name}` : ""}
+                    {ev.location ? ` · ${ev.location}` : ""}
+                  </p>
+                </div>
+              </button>
+            ))
+          )}
+        </section>
+      )}
+
+      {view === "week" && (
+        <div className="grid grid-cols-1 lg:grid-cols-7 gap-3">
+          {range.days.map((d) => {
+            const iso = toIso(d);
+            const isToday = iso === todayIso;
+            const dayEvents = events.filter((e) => e.start_at.slice(0, 10) === iso);
+
+            return (
+              <section
+                key={iso}
+                className={`rounded-3xl bg-white border p-3.5 min-h-[220px] flex flex-col gap-2.5 ${
+                  isToday
+                    ? "border-stone-900 dark:border-[#B6EADA]"
+                    : "border-stone-200/80"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase text-stone-500">
+                    {d.toLocaleDateString("es-ES", { weekday: "short" })}
+                  </span>
+                  <span
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold num-tabular ${
+                      isToday
+                        ? "bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19]"
+                        : "bg-stone-100"
+                    }`}
+                  >
+                    {d.getDate()}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  {dayEvents.map((ev) => (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => setViewingEvent(ev)}
+                      className="w-full min-h-[48px] p-2.5 rounded-xl bg-stone-50 dark:bg-[#0a1326] border-l-4 text-left"
+                      style={{ borderLeftColor: ev.color }}
+                    >
+                      <p className="text-xs font-bold line-clamp-2">{ev.title}</p>
+                      <p className="text-[11px] text-stone-500 num-tabular mt-0.5">
+                        {ev.all_day ? "Todo el día" : ev.start_at.slice(11, 16)}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {view === "month" && (
+        <div className="rounded-3xl bg-white border border-stone-200/80 p-4 overflow-x-auto">
+          <div className="grid grid-cols-7 gap-2 min-w-[640px]">
+            {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((lbl) => (
+              <div
+                key={lbl}
+                className="text-center text-xs font-bold uppercase text-stone-500 pb-2"
+              >
+                {lbl}
+              </div>
+            ))}
+            {range.days.map((d) => {
+              const iso = toIso(d);
+              const isToday = iso === todayIso;
+              const inMonth = d.getMonth() === anchorDate.getMonth();
+              const dayEvents = events.filter((e) => e.start_at.slice(0, 10) === iso);
+
+              return (
+                <div
+                  key={iso}
+                  className={`min-h-[96px] rounded-2xl border p-2 flex flex-col gap-1 ${
+                    isToday
+                      ? "border-stone-900 dark:border-[#B6EADA] bg-stone-50 dark:bg-[#0a1326]"
+                      : "border-stone-200/80"
+                  } ${!inMonth ? "opacity-45" : ""}`}
+                >
+                  <span className="text-xs font-bold num-tabular">{d.getDate()}</span>
+                  {dayEvents.slice(0, 3).map((ev) => (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => setViewingEvent(ev)}
+                      className="w-full text-left text-[11px] font-semibold px-1.5 py-0.5 rounded truncate text-white"
+                      style={{ backgroundColor: ev.color }}
+                    >
+                      {ev.title}
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Create Event Modal */}
+      {createOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setCreateOpen(false)}
+        >
+          <form
+            onSubmit={handleCreate}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl bg-white border border-stone-200/80 p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-bold">Nuevo evento</h3>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="min-h-[48px] min-w-[48px] rounded-xl bg-stone-100 flex items-center justify-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Título del evento"
+              className="w-full min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
+            />
+
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                type="date"
+                required
+                value={dateStr}
+                onChange={(e) => setDateStr(e.target.value)}
+                className="min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
+              />
+              {!allDay && (
+                <input
+                  type="time"
+                  value={timeStr}
+                  onChange={(e) => setTimeStr(e.target.value)}
+                  className="min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
+                />
+              )}
+            </div>
+
+            <label className="flex items-center gap-3 min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allDay}
+                onChange={(e) => setAllDay(e.target.checked)}
+                className="w-5 h-5"
+              />
+              <span className="text-sm font-medium">Todo el día</span>
+            </label>
+
+            <select
+              value={memberId}
+              onChange={(e) => setMemberId(e.target.value)}
+              className="w-full min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
+            >
+              <option value="">Toda la casa</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.avatar_emoji} {m.name}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="text"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="Ubicación (opcional)"
+              className="w-full min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
+            />
+
+            <textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Notas (opcional)"
+              className="w-full p-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+            />
+
+            <button
+              type="submit"
+              className="w-full min-h-[52px] rounded-2xl btn-primary font-semibold"
+            >
+              Guardar evento
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Event Detail Modal */}
+      {viewingEvent && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setViewingEvent(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl bg-white border border-stone-200/80 p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span
+                  className="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full text-white mb-2"
+                  style={{ backgroundColor: viewingEvent.color }}
+                >
+                  {viewingEvent.source_name}
+                </span>
+                <h3 className="text-xl font-bold">{viewingEvent.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingEvent(null)}
+                className="min-h-[48px] min-w-[48px] rounded-xl bg-stone-100 flex items-center justify-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-sm text-stone-500 num-tabular">
+              {viewingEvent.start_at.replace("T", " ").slice(0, 16)}
+            </p>
+
+            {viewingEvent.location && (
+              <p className="text-sm flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-stone-500" />
+                {viewingEvent.location}
+              </p>
+            )}
+
+            {viewingEvent.notes && (
+              <p className="text-sm text-stone-600 dark:text-slate-300 whitespace-pre-line">
+                {viewingEvent.notes}
+              </p>
+            )}
+
+            {!viewingEvent.read_only && viewingEvent.numeric_id && (
+              <button
+                type="button"
+                onClick={() => void handleDeleteLocal(viewingEvent.numeric_id!)}
+                className="w-full min-h-[48px] rounded-2xl bg-rose-500/15 text-rose-600 font-semibold text-sm flex items-center justify-center gap-2"
+              >
+                <Trash2 className="w-4 h-4" />
+                Eliminar evento
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

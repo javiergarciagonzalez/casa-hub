@@ -47,7 +47,7 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 
 ## Fase 4: Organización del Hogar y Familia (Skylight + Hearth)
 
-- [ ] **Tarea 11** — [`tasks/11-family-calendar-and-ical.md`](./tasks/11-family-calendar-and-ical.md)
+- [x] **Tarea 11** — [`tasks/11-family-calendar-and-ical.md`](./tasks/11-family-calendar-and-ical.md)
   - Calendario familiar (`/calendar`) con vistas Día/Semana/Mes, eventos por miembro y sincronización de feeds externos `.ics` (Google/Apple iCloud) cacheados en servidor.
   - *Dependencias:* Tarea 02, 03 | *Complejidad:* Media-Alta
 - [ ] **Tarea 12** — [`tasks/12-chores-and-routines.md`](./tasks/12-chores-and-routines.md)
