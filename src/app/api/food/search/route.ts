@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { guessAisle } from "@/lib/aisles";
 
-interface OffProduct {
+interface SearchHit {
   product_name?: string;
   product_name_es?: string;
-  brands?: string;
+  brands?: string | string[];
+  image_small_url?: string;
   image_front_small_url?: string;
-  image_front_url?: string;
+  image_url?: string;
 }
 
 export interface FoodSearchResult {
@@ -37,9 +38,9 @@ export async function GET(req: Request) {
     const timeout = setTimeout(() => controller.abort(), 6000);
 
     try {
-      const apiUrl = `https://es.openfoodfacts.org/api/v2/search?q=${encodeURIComponent(
+      const apiUrl = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(
         q
-      )}&fields=product_name,product_name_es,brands,image_front_small_url,image_front_url&page_size=10`;
+      )}&page_size=12&langs=es`;
       const res = await fetch(apiUrl, {
         signal: controller.signal,
         headers: { "User-Agent": "CasaHub/1.0 (local NAS kitchen app)" },
@@ -47,18 +48,25 @@ export async function GET(req: Request) {
       if (!res.ok) {
         return NextResponse.json([]);
       }
-      const data = (await res.json()) as { products?: OffProduct[] };
+      const data = (await res.json()) as { hits?: SearchHit[] };
       const items: FoodSearchResult[] = [];
       const seen = new Set<string>();
 
-      for (const p of data.products ?? []) {
-        const rawName = (p.product_name_es || p.product_name || "").trim();
+      for (const h of data.hits ?? []) {
+        const rawName = (h.product_name_es || h.product_name || "").trim();
         if (!rawName || seen.has(rawName.toLowerCase())) continue;
         seen.add(rawName.toLowerCase());
+
+        const brandStr = Array.isArray(h.brands)
+          ? h.brands[0] || null
+          : typeof h.brands === "string" && h.brands.trim()
+            ? h.brands.split(",")[0].trim()
+            : null;
+
         items.push({
           name: rawName,
-          brand: p.brands ? p.brands.split(",")[0].trim() : null,
-          image_url: p.image_front_small_url || p.image_front_url || null,
+          brand: brandStr,
+          image_url: h.image_small_url || h.image_front_small_url || h.image_url || null,
           aisle: guessAisle(rawName),
         });
         if (items.length >= 6) break;
