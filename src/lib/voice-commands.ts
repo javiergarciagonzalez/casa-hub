@@ -13,6 +13,7 @@ import {
   updateShoppingItem,
 } from "@/lib/repos/shopping";
 import type { ShoppingItem } from "@/db/schema";
+import { searchFoodProducts } from "@/lib/food-search";
 
 export type VoiceIntent =
   | "pantry_add"
@@ -29,6 +30,8 @@ export interface ParsedVoiceCommand {
   unit: string;
   location: "fridge" | "freezer" | "pantry";
   consumeAll: boolean;
+  image_url?: string | null;
+  aisle?: string;
   rawText: string;
 }
 
@@ -393,6 +396,8 @@ export function executeParsedCommand(
         quantity: qtyToAdd,
         unit: parsed.unit,
         location: parsed.location,
+        image_url: parsed.image_url ?? null,
+        aisle: parsed.aisle,
       },
       db
     );
@@ -460,6 +465,8 @@ export function executeParsedCommand(
       {
         name: parsed.itemName,
         quantity: qtyText,
+        image_url: parsed.image_url ?? null,
+        aisle: parsed.aisle,
       },
       db
     );
@@ -662,6 +669,20 @@ async function parseWithOllama(rawText: string): Promise<ParsedVoiceCommand[] | 
   }
 }
 
+async function enrichWithFoodImage(act: ParsedVoiceCommand): Promise<ParsedVoiceCommand> {
+  if ((act.intent !== "shopping_add" && act.intent !== "pantry_add") || !act.itemName) {
+    return act;
+  }
+  const hits = await searchFoodProducts(act.itemName, 2500);
+  const withImg = hits.find((h) => Boolean(h.image_url)) || hits[0];
+  if (!withImg) return act;
+  return {
+    ...act,
+    image_url: withImg.image_url,
+    aisle: withImg.aisle,
+  };
+}
+
 export async function executeVoiceCommandSmart(
   rawText: string,
   db: CasaHubDb = getDb()
@@ -669,7 +690,8 @@ export async function executeVoiceCommandSmart(
   const llmActions = await parseWithOllama(rawText);
 
   if (llmActions && llmActions.length > 0) {
-    const results = llmActions.map((act) => executeParsedCommand(act, db, "ollama"));
+    const enriched = await Promise.all(llmActions.map((act) => enrichWithFoodImage(act)));
+    const results = enriched.map((act) => executeParsedCommand(act, db, "ollama"));
     const anyOk = results.some((r) => r.ok);
     return {
       ok: anyOk,
@@ -681,5 +703,6 @@ export async function executeVoiceCommandSmart(
     };
   }
 
-  return executeVoiceCommand(rawText, db);
+  const fallbackParsed = await enrichWithFoodImage(parseVoiceCommand(rawText));
+  return executeParsedCommand(fallbackParsed, db, "rules");
 }

@@ -70,6 +70,7 @@ export function addOrReactivateShoppingItem(
               : 0
             : existing.is_staple,
         notes: input.notes !== undefined ? input.notes : existing.notes,
+        image_url: input.image_url !== undefined ? input.image_url : existing.image_url,
         updated_at: now,
       })
       .where(eq(shoppingItems.id, existing.id))
