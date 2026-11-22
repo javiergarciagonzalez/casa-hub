@@ -20,7 +20,7 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 
 ## Fase 2: Widgets del Dashboard Principal (DAKboard + Skylight)
 
-- [ ] **Tarea 04** — [`tasks/04-weather-and-clock-widget.md`](./tasks/04-weather-and-clock-widget.md)
+- [x] **Tarea 04** — [`tasks/04-weather-and-clock-widget.md`](./tasks/04-weather-and-clock-widget.md)
   - Cliente Open-Meteo sin API key con caché en servidor (`/api/weather`) + componente `WeatherClockCard` (reloj grande en vivo, fecha en español, tiempo actual y previsión 5 días).
   - *Dependencias:* Tarea 02, 03 | *Complejidad:* Baja-Media
 - [ ] **Tarea 05** — [`tasks/05-kitchen-timers-engine.md`](./tasks/05-kitchen-timers-engine.md)
