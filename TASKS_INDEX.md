@@ -26,7 +26,7 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 - [x] **Tarea 05** — [`tasks/05-kitchen-timers-engine.md`](./tasks/05-kitchen-timers-engine.md)
   - Motor global de temporizadores de cocina (`TimerContext` con persistencia `localStorage`, alarma sonora Web Audio API, Screen Wake Lock) + barra/drawer accesible desde cualquier pantalla.
   - *Dependencias:* Tarea 03 | *Complejidad:* Media
-- [ ] **Tarea 06** — [`tasks/06-home-dashboard-overview.md`](./tasks/06-home-dashboard-overview.md)
+- [x] **Tarea 06** — [`tasks/06-home-dashboard-overview.md`](./tasks/06-home-dashboard-overview.md)
   - Endpoint agregado `GET /api/dashboard` y Bento Grid principal (`/`) con reloj/tiempo, menú de hoy, agenda 48h, tareas del día, resumen compra, alertas de caducidad y notas fijadas.
   - *Dependencias:* Tarea 02, 03, 04, 05 | *Complejidad:* Media
 
