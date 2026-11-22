@@ -32,7 +32,7 @@ Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuenc
 
 ## Fase 3: Cocina Inteligente (Mealie + Bring! + Grocy Lite)
 
-- [ ] **Tarea 07** — [`tasks/07-shopping-list-module.md`](./tasks/07-shopping-list-module.md)
+- [x] **Tarea 07** — [`tasks/07-shopping-list-module.md`](./tasks/07-shopping-list-module.md)
   - Lista de la compra (`/shopping`) agrupada por pasillos, chips de habituales en 1 toque, tachado rápido, limpiar comprados, API completa y tests.
   - *Dependencias:* Tarea 02, 03 | *Complejidad:* Baja-Media
 - [ ] **Tarea 08** — [`tasks/08-recipes-and-cooking-mode.md`](./tasks/08-recipes-and-cooking-mode.md)
