@@ -21,7 +21,10 @@ export interface CreateChoreInput {
   sort_order?: number;
 }
 
-export function listChores(db: CasaHubDb = getDb()): {
+export function listChores(
+  db: CasaHubDb = getDb(),
+  nowDate: Date = new Date()
+): {
   chores: ChoreDTO[];
   recentLogs: Array<{
     id: number;
@@ -31,7 +34,7 @@ export function listChores(db: CasaHubDb = getDb()): {
     completed_at: string;
   }>;
 } {
-  const today = getTodayIsoDate();
+  const today = getTodayIsoDate(nowDate);
   const allMembers = db.select().from(members).all();
   const memberMap = new Map(allMembers.map((m) => [m.id, m]));
 
@@ -224,5 +227,5 @@ export function toggleChoreToday(
       .run();
   }
 
-  return listChores(db).chores.find((c) => c.id === choreId) ?? null;
+  return listChores(db, nowDate).chores.find((c) => c.id === choreId) ?? null;
 }

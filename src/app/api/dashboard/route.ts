@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   calendarEvents,
@@ -12,6 +12,7 @@ import {
   shoppingItems,
 } from "@/db/schema";
 import { getDaysDifference, getTodayIsoDate } from "@/lib/formatters";
+import { asc } from "drizzle-orm";
 
 export async function GET() {
   try {
@@ -31,6 +32,7 @@ export async function GET() {
         custom_title: mealPlans.custom_title,
         servings: mealPlans.servings,
         recipe_title: recipes.title,
+        recipe_image: recipes.image_url,
       })
       .from(mealPlans)
       .leftJoin(recipes, eq(mealPlans.recipe_id, recipes.id))
@@ -42,6 +44,7 @@ export async function GET() {
       meal_slot: m.meal_slot,
       title: m.recipe_title || m.custom_title || "Comida planificada",
       recipe_id: m.recipe_id,
+      image_url: m.recipe_image ?? null,
       servings: m.servings,
     }));
 
@@ -96,13 +99,14 @@ export async function GET() {
       assigned_member_color: c.assigned_member_color,
     }));
 
-    // 4. Shopping summary
+    // 4. Shopping summary (with image_url and up to 8 items for Wall Mode)
     const pendingShopping = db
       .select({
         id: shoppingItems.id,
         name: shoppingItems.name,
         quantity: shoppingItems.quantity,
         aisle: shoppingItems.aisle,
+        image_url: shoppingItems.image_url,
       })
       .from(shoppingItems)
       .where(eq(shoppingItems.is_checked, 0))
@@ -110,7 +114,7 @@ export async function GET() {
 
     const shopping = {
       pendingCount: pendingShopping.length,
-      previewItems: pendingShopping.slice(0, 5),
+      previewItems: pendingShopping.slice(0, 8),
     };
 
     // 5. Expiring soon pantry items (<= 3 days)
@@ -121,6 +125,7 @@ export async function GET() {
         id: p.id,
         name: p.name,
         location: p.location,
+        image_url: p.image_url,
         expiry_date: p.expiry_date as string,
         days_left: getDaysDifference(p.expiry_date as string, now),
       }))

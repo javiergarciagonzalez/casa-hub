@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { PantryItemDTO } from "@/lib/repos/pantry";
 import { FoodSearchAutocomplete } from "@/components/FoodSearchAutocomplete";
+import { VisualProductThumb } from "@/components/VisualProductThumb";
 
 type FilterTab = "all" | "fridge" | "freezer" | "pantry" | "expiring";
 
@@ -108,6 +109,7 @@ export default function PantryPage() {
         name: item.name,
         quantity: `1 ${item.unit}`.trim(),
         aisle: item.aisle,
+        image_url: item.image_url,
       }),
     });
     if (res.ok) {
@@ -164,7 +166,7 @@ export default function PantryPage() {
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
-              className={`min-h-[48px] px-4 rounded-2xl border text-sm font-semibold transition-colors ${
+              className={`min-h-[52px] px-4 rounded-2xl border text-sm font-bold transition-colors ${
                 tab === t.key
                   ? "bg-stone-900 text-white border-stone-900 dark:bg-[#B6EADA] dark:text-[#060b19]"
                   : "bg-white border-stone-200/80 text-stone-700"
@@ -178,7 +180,7 @@ export default function PantryPage() {
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="min-h-[52px] px-5 rounded-2xl btn-primary font-semibold text-sm flex items-center justify-center gap-2 shrink-0"
+          className="min-h-[54px] px-6 rounded-2xl btn-primary font-bold text-sm flex items-center justify-center gap-2 shrink-0"
         >
           <Plus className="w-5 h-5" />
           Añadir producto
@@ -191,48 +193,49 @@ export default function PantryPage() {
         </div>
       )}
 
-      {/* Items Grid */}
+      {/* Items Grid (lg:grid-cols-3 fits 1180x820 iPad Air 4 horizontally!) */}
       {filteredItems.length === 0 ? (
         <div className="rounded-3xl bg-white border border-stone-200/80 p-10 text-center space-y-2">
-          <Refrigerator className="w-10 h-10 mx-auto text-stone-400" />
-          <p className="text-lg font-semibold">Sin productos en esta vista</p>
+          <Refrigerator className="w-12 h-12 mx-auto text-stone-400" />
+          <p className="text-xl font-bold">Sin productos en esta vista</p>
           <p className="text-sm text-stone-500">
-            Añade productos de tu nevera o despensa para controlar caducidades.
+            Añade productos o di “Oye Siri, añade 2 litros de leche en la nevera”.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredItems.map((item) => {
             const badge = getExpiryBadge(item.days_left);
             return (
               <article
                 key={item.id}
-                className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-5 flex flex-col justify-between gap-4"
+                className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-5 flex flex-col justify-between gap-4"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3 min-w-0">
-                    {item.image_url && (
-                      <img
-                        src={item.image_url}
-                        alt={item.name}
-                        className="w-11 h-11 rounded-xl object-cover bg-white shrink-0 border border-stone-200/60"
-                      />
-                    )}
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <VisualProductThumb
+                      name={item.name}
+                      aisle={item.aisle}
+                      imageUrl={item.image_url}
+                      size="lg"
+                    />
                     <div className="min-w-0">
-                      <h2 className="text-lg font-bold truncate">{item.name}</h2>
-                      <span className="text-xs font-medium text-stone-500">
+                      <h2 className="text-lg font-extrabold leading-tight truncate">
+                        {item.name}
+                      </h2>
+                      <span className="mt-1 inline-block text-xs font-semibold text-stone-500">
                         {item.location === "fridge"
                           ? "❄️ Nevera"
                           : item.location === "freezer"
-                          ? "🧊 Congelador"
-                          : "🥫 Despensa"}
+                            ? "🧊 Congelador"
+                            : "🥫 Despensa"}
                       </span>
                     </div>
                   </div>
 
                   {badge && (
                     <span
-                      className={`text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1 shrink-0 ${badge.cls}`}
+                      className={`text-xs font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1 shrink-0 ${badge.cls}`}
                     >
                       {item.days_left !== null && item.days_left <= 3 && (
                         <AlertTriangle className="w-3.5 h-3.5" />
@@ -242,23 +245,23 @@ export default function PantryPage() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-2 pt-1">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => void handleAdjustQty(item, -1)}
-                      className="w-12 h-12 rounded-xl bg-stone-100 hover:bg-stone-200 flex items-center justify-center"
+                      className="w-13 h-13 min-w-[52px] min-h-[52px] rounded-2xl bg-stone-100 hover:bg-stone-200 flex items-center justify-center"
                       aria-label="Restar"
                     >
                       <Minus className="w-5 h-5" />
                     </button>
-                    <span className="min-w-[64px] text-center font-bold text-lg num-tabular">
+                    <span className="min-w-[64px] text-center font-extrabold text-lg num-tabular">
                       {item.quantity} {item.unit}
                     </span>
                     <button
                       type="button"
                       onClick={() => void handleAdjustQty(item, 1)}
-                      className="w-12 h-12 rounded-xl bg-stone-100 hover:bg-stone-200 flex items-center justify-center"
+                      className="w-13 h-13 min-w-[52px] min-h-[52px] rounded-2xl bg-stone-100 hover:bg-stone-200 flex items-center justify-center"
                       aria-label="Sumar"
                     >
                       <Plus className="w-5 h-5" />
@@ -269,16 +272,16 @@ export default function PantryPage() {
                     <button
                       type="button"
                       onClick={() => void handleSendToShopping(item)}
-                      className="min-h-[48px] px-3 rounded-xl bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19] font-semibold text-xs flex items-center gap-1.5"
+                      className="min-h-[52px] px-3.5 rounded-2xl bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19] font-bold text-xs flex items-center gap-1.5"
                       title="Enviar a la compra"
                     >
                       <ShoppingCart className="w-4 h-4" />
-                      A la compra
+                      <span>Compra</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleDelete(item.id)}
-                      className="min-h-[48px] min-w-[48px] rounded-xl bg-stone-100 text-rose-600 flex items-center justify-center"
+                      className="min-h-[52px] min-w-[52px] rounded-2xl bg-stone-100 text-rose-600 flex items-center justify-center"
                       aria-label={`Eliminar ${item.name}`}
                     >
                       <Trash2 className="w-5 h-5" />

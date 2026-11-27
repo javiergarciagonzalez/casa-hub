@@ -20,9 +20,14 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { useWallHub } from "@/context/WallHubContext";
 import { ActiveTimersBar } from "@/components/ActiveTimersBar";
 import { AmbientScreensaver } from "@/components/AmbientScreensaver";
 import { VoiceCommandButton } from "@/components/VoiceCommandModal";
+import {
+  KitchenYoutubeButton,
+  KitchenYoutubeDrawer,
+} from "@/components/KitchenYoutubeDrawer";
 
 interface NavItem {
   href: string;
@@ -45,7 +50,7 @@ const NAV_ITEMS: NavItem[] = [
 const MOBILE_PRIMARY_HREFS = ["/", "/shopping", "/meals", "/chores"];
 
 const PAGE_TITLES: Record<string, string> = {
-  "/": "Inicio",
+  "/": "Cocina · Panel de Pared",
   "/shopping": "Lista de la Compra",
   "/recipes": "Recetario",
   "/meals": "Planificador Semanal",
@@ -53,12 +58,13 @@ const PAGE_TITLES: Record<string, string> = {
   "/calendar": "Agenda Familiar",
   "/chores": "Tareas y Rutinas",
   "/notes": "Tablón y Datos de Casa",
-  "/settings": "Ajustes",
+  "/settings": "Ajustes y Oye Siri",
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { theme, toggleTheme, isAmbientMode, setAmbientMode, settings } = useApp();
+  const { sseConnected } = useWallHub();
   const [moreOpen, setMoreOpen] = useState(false);
   const [clockText, setClockText] = useState("");
 
@@ -109,12 +115,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen text-stone-900 flex flex-col lg:flex-row overflow-x-clip">
-      {/* Desktop / iPad Landscape Floating Liquid Glass Side Rail */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-20 lg:fixed lg:top-3 lg:bottom-3 lg:left-3 z-30 liquid-glass rounded-[28px] py-3 items-center justify-between">
-        <div className="flex flex-col items-center gap-1 w-full px-1.5 overflow-y-auto no-scrollbar">
+      {/* iPad Air 4 Landscape (1180x820) Tactile Side Rail */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-[88px] lg:fixed lg:top-3 lg:bottom-3 lg:left-3 z-30 liquid-glass rounded-[30px] py-3 items-center justify-between">
+        <div className="flex flex-col items-center gap-1.5 w-full px-2 overflow-y-auto no-scrollbar">
           <Link
             href="/"
-            className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900/90 text-white dark:bg-[#B6EADA] dark:text-[#060b19] font-bold text-lg shadow-md"
+            className="mb-1 flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19] font-extrabold text-lg shadow-md shrink-0"
             aria-label="CasaHub Inicio"
           >
             CH
@@ -126,14 +132,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center w-full min-h-[56px] rounded-2xl px-1 py-1.5 transition-all ${
+                className={`flex flex-col items-center justify-center w-full min-h-[60px] rounded-2xl px-1 py-1.5 transition-all ${
                   active
-                    ? "bg-stone-900/90 text-white shadow-md dark:bg-[#B6EADA]/20 dark:text-[#B6EADA] dark:ring-1 dark:ring-[#B6EADA]/35"
-                    : "text-stone-600 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/10"
+                    ? "bg-stone-900 text-white shadow-md dark:bg-[#B6EADA] dark:text-[#060b19] font-bold"
+                    : "text-stone-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-white/10"
                 }`}
               >
                 <Icon className="w-6 h-6 shrink-0" />
-                <span className="text-[11px] font-medium mt-0.5 leading-tight text-center">
+                <span className="text-[11px] font-semibold mt-1 leading-tight text-center">
                   {item.label}
                 </span>
               </Link>
@@ -143,15 +149,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col lg:pl-24 min-w-0">
+      <div className="flex-1 flex flex-col lg:pl-[104px] min-w-0">
         {/* Top Compact Floating Glass Header */}
-        <header className="sticky top-0 lg:top-3 z-20 h-16 lg:mx-6 lg:rounded-2xl liquid-glass border-x-0 border-t-0 lg:border px-4 lg:px-5 flex items-center justify-between gap-3">
+        <header className="sticky top-0 lg:top-3 z-20 h-16 lg:mx-5 lg:rounded-2xl liquid-glass border-x-0 border-t-0 lg:border px-4 lg:px-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <h1 className="text-lg lg:text-xl font-semibold truncate">
-              {currentTitle}
-            </h1>
+            <h1 className="text-lg lg:text-xl font-bold truncate">{currentTitle}</h1>
             {clockText && (
-              <span className="num-tabular text-sm font-medium px-2.5 py-1 rounded-lg bg-stone-100 text-stone-700">
+              <span className="num-tabular text-sm font-bold px-2.5 py-1 rounded-xl bg-stone-100 text-stone-700 inline-flex items-center gap-1.5">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    sseConnected ? "bg-emerald-500" : "bg-stone-400"
+                  }`}
+                  title={sseConnected ? "Sincronizado en vivo con Siri" : "Conectando..."}
+                />
                 {clockText}
               </span>
             )}
@@ -159,24 +169,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-2">
             <VoiceCommandButton />
+            <KitchenYoutubeButton />
             <ActiveTimersBar />
 
             <button
               type="button"
               onClick={() => setAmbientMode(true)}
-              className="min-h-[48px] min-w-[48px] px-3 rounded-xl flex items-center justify-center gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 transition-colors"
+              className="min-h-[48px] min-w-[48px] px-3 rounded-2xl flex items-center justify-center gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 transition-colors"
               aria-label="Activar modo ambiente"
               title="Modo ambiente"
             >
               <MoonStar className="w-5 h-5" />
-              <span className="hidden sm:inline text-sm font-medium">Reposo</span>
+              <span className="hidden xl:inline text-sm font-medium">Reposo</span>
             </button>
 
             <button
               type="button"
               onClick={toggleTheme}
-              className="min-h-[48px] min-w-[48px] rounded-xl flex items-center justify-center bg-stone-100 text-stone-700 hover:bg-stone-200 transition-colors"
-              aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+              className="min-h-[48px] min-w-[48px] rounded-2xl flex items-center justify-center bg-stone-100 text-stone-700 hover:bg-stone-200 transition-colors"
+              aria-label={
+                theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"
+              }
               title={theme === "dark" ? "Modo claro" : "Modo oscuro"}
             >
               {theme === "dark" ? (
@@ -189,12 +202,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-5 lg:p-6 pb-24 lg:pb-8 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-5 pb-24 lg:pb-6 max-w-[1600px] w-full mx-auto">
           {children}
         </main>
       </div>
 
-      {/* Mobile / iPad Portrait Floating Liquid Glass Bottom Dock */}
+      {/* Mobile / Portrait Bottom Dock */}
       <nav
         aria-label="Navegación principal"
         className="lg:hidden fixed bottom-2 inset-x-3 z-30 liquid-glass rounded-[26px] pb-[env(safe-area-inset-bottom)]"
@@ -230,7 +243,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
-      {/* Mobile "Más" Drawer / Modal */}
+      {/* Mobile "Más" Drawer */}
       {moreOpen && (
         <div
           className="lg:hidden fixed inset-0 z-50 bg-black/50 flex items-end justify-center"
@@ -276,6 +289,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
+      <KitchenYoutubeDrawer />
       <AmbientScreensaver />
     </div>
   );

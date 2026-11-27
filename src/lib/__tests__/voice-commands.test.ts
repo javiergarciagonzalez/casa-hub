@@ -47,11 +47,36 @@ describe("voice-commands", () => {
     expect(steakCmd.location).toBe("freezer");
   });
 
-  it("executes add, partial consume, delete, and shopping commands against SQLite", () => {
+  it("parses kitchen wall hub Siri intents: timers, youtube, weather, meals and navigation", () => {
+    const timerCmd = parseVoiceCommand("Oye Siri pon un temporizador de 9 minutos para la pasta");
+    expect(timerCmd.intent).toBe("timer_start");
+    expect(timerCmd.timerSeconds).toBe(540);
+    expect(timerCmd.itemName).toBe("Pasta");
+
+    const stopTimer = parseVoiceCommand("Para el temporizador");
+    expect(stopTimer.intent).toBe("timer_cancel");
+
+    const ytCmd = parseVoiceCommand("Pon un vídeo de tortilla de patatas en la cocina");
+    expect(ytCmd.intent).toBe("youtube_play");
+    expect(ytCmd.itemName).toBe("Tortilla de patatas");
+
+    const weatherCmd = parseVoiceCommand("¿Qué tiempo hace hoy?");
+    expect(weatherCmd.intent).toBe("weather_query");
+
+    const mealsCmd = parseVoiceCommand("¿Qué cenamos hoy?");
+    expect(mealsCmd.intent).toBe("meals_query");
+
+    const navCmd = parseVoiceCommand("Abre la lista de la compra");
+    expect(navCmd.intent).toBe("screen_navigate");
+    expect(navCmd.targetHref).toBe("/shopping");
+  });
+
+  it("executes add, partial consume, delete, shopping, timer and query commands against SQLite", () => {
     const db = createTestDb();
 
     const r1 = executeVoiceCommand("Apunta que hay 6 yogures en la nevera", db);
     expect(r1.ok).toBe(true);
+    expect(r1.speech).toContain("6");
     expect(listPantryItems("fridge", db)).toHaveLength(1);
     expect(listPantryItems("fridge", db)[0].quantity).toBe(6);
 
@@ -66,5 +91,15 @@ describe("voice-commands", () => {
     const r4 = executeVoiceCommand("Apunta pan a la compra", db);
     expect(r4.ok).toBe(true);
     expect(listShoppingItems(db).items.some((i) => i.name === "Pan")).toBe(true);
+
+    const r5 = executeVoiceCommand("¿Qué falta por comprar?", db);
+    expect(r5.ok).toBe(true);
+    expect(r5.intent).toBe("shopping_query");
+    expect(r5.speech).toContain("Pan");
+
+    const r6 = executeVoiceCommand("Pon un temporizador de 5 minutos para el arroz", db);
+    expect(r6.ok).toBe(true);
+    expect(r6.intent).toBe("timer_start");
+    expect(r6.speech).toContain("5 minutos");
   });
 });

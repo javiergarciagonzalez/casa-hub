@@ -16,6 +16,7 @@ import {
   Moon,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { SiriShortcutSetupCard } from "@/components/SiriShortcutSetupCard";
 
 interface IcalFeedDTO {
   id: number;
@@ -285,6 +286,9 @@ export default function SettingsPage() {
           {toast}
         </div>
       )}
+
+      {/* 0. Oye Siri & iPad Air 4 Wall Mode Setup */}
+      <SiriShortcutSetupCard />
 
       {/* 1. Members */}
       <section className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-5 lg:p-6 space-y-4">
