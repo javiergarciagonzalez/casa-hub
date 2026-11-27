@@ -119,18 +119,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Initial load
+  // Follow system prefers-color-scheme automatically
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("casahub_theme");
-      if (saved === "dark" || saved === "light") {
-        applyTheme(saved);
-      }
-    } catch {
-      // Ignore
-    }
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const syncSystemTheme = () => {
+      if (manualOverrideRef.current) return;
+      applyTheme(mq.matches ? "dark" : "light");
+    };
+    syncSystemTheme();
+    mq.addEventListener("change", syncSystemTheme);
     void refreshMembers();
     void refreshSettings();
+    return () => mq.removeEventListener("change", syncSystemTheme);
   }, [applyTheme, refreshMembers, refreshSettings]);
 
   // Auto dark mode check every minute

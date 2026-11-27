@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Home,
   LayoutDashboard,
   ShoppingCart,
   BookOpen,
@@ -91,7 +92,7 @@ function HeaderWeatherIcon({ name }: { name: WmoMapping["iconName"] }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { theme, toggleTheme, isAmbientMode, setAmbientMode, settings } = useApp();
+  const { isAmbientMode, setAmbientMode, settings } = useApp();
   const { sseConnected } = useWallHub();
   const [moreOpen, setMoreOpen] = useState(false);
   const [clockText, setClockText] = useState("");
@@ -171,30 +172,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen text-stone-900 flex flex-col lg:flex-row overflow-x-clip">
       {/* iPad Air 4 Landscape (1180x820) Tactile Side Rail */}
       <aside className="hidden lg:flex lg:flex-col lg:w-[88px] lg:fixed lg:top-3 lg:bottom-3 lg:left-3 z-30 liquid-glass rounded-[30px] py-3 items-center justify-between">
-        <div className="flex flex-col items-center gap-1.5 w-full px-2 overflow-y-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => {
-              if (typeof window !== "undefined") {
-                const url = new URL(window.location.href);
-                url.searchParams.set("_refresh", String(Date.now()));
-                window.location.replace(url.toString());
-              }
-            }}
-            className="mb-1 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-stone-900 to-stone-700 text-white dark:from-[#B6EADA] dark:to-emerald-300 dark:text-[#060b19] font-black text-base tracking-tighter shadow-md shrink-0 ring-1 ring-black/10 dark:ring-white/20"
-            aria-label="CasaHub · Recargar aplicación"
-            title="Toca para recargar CasaHub (hard refresh)"
+        {/* Top: Home House Logo */}
+        <div className="w-full px-2 flex justify-center shrink-0">
+          <Link
+            href="/"
+            className={`flex h-12 w-12 items-center justify-center rounded-2xl shadow-md transition-all ${
+              pathname === "/"
+                ? "bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19]"
+                : "bg-stone-100 text-stone-700 hover:bg-stone-200 dark:bg-[#162647] dark:text-[#f4fbf9]"
+            }`}
+            aria-label="Inicio CasaHub"
+            title="Inicio"
           >
-            CH
-          </button>
-          {NAV_ITEMS.filter((item) => item.href !== "/settings").map((item) => {
+            <Home className="w-6 h-6" />
+          </Link>
+        </div>
+
+        {/* Center: Vertically Centered Navigation Links (without Inicio & Settings) */}
+        <div className="flex-1 flex flex-col items-center justify-center gap-1.5 w-full px-2 overflow-y-auto no-scrollbar">
+          {NAV_ITEMS.filter(
+            (item) => item.href !== "/" && item.href !== "/settings"
+          ).map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center w-full min-h-[60px] rounded-2xl px-1 py-1.5 transition-all ${
+                className={`flex flex-col items-center justify-center w-full min-h-[58px] rounded-2xl px-1 py-1.5 transition-all ${
                   active
                     ? "bg-stone-900 text-white shadow-md dark:bg-[#B6EADA] dark:text-[#060b19] font-bold"
                     : "text-stone-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-white/10"
@@ -209,8 +214,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </div>
 
-        {/* Settings pinned at the bottom of the side rail */}
-        <div className="w-full px-2 pt-2 border-t border-stone-200/50 dark:border-white/10">
+        {/* Bottom: Settings pinned */}
+        <div className="w-full px-2 pt-2 border-t border-stone-200/50 dark:border-white/10 shrink-0">
           {NAV_ITEMS.filter((item) => item.href === "/settings").map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
@@ -292,22 +297,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <MoonStar className="w-5 h-5" />
               <span className="hidden xl:inline text-sm font-medium">Reposo</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="min-h-[48px] min-w-[48px] rounded-2xl flex items-center justify-center bg-stone-100 text-stone-700 hover:bg-stone-200 transition-colors"
-              aria-label={
-                theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"
-              }
-              title={theme === "dark" ? "Modo claro" : "Modo oscuro"}
-            >
-              {theme === "dark" ? (
-                <Sun className="w-5 h-5 text-amber-300" />
-              ) : (
-                <Moon className="w-5 h-5" />
-              )}
             </button>
           </div>
         </header>
