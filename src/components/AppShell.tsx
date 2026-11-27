@@ -172,13 +172,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* iPad Air 4 Landscape (1180x820) Tactile Side Rail */}
       <aside className="hidden lg:flex lg:flex-col lg:w-[88px] lg:fixed lg:top-3 lg:bottom-3 lg:left-3 z-30 liquid-glass rounded-[30px] py-3 items-center justify-between">
         <div className="flex flex-col items-center gap-1.5 w-full px-2 overflow-y-auto no-scrollbar">
-          <Link
-            href="/"
-            className="mb-1 flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19] font-extrabold text-lg shadow-md shrink-0"
-            aria-label="CasaHub Inicio"
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined") {
+                const url = new URL(window.location.href);
+                url.searchParams.set("_refresh", String(Date.now()));
+                window.location.replace(url.toString());
+              }
+            }}
+            className="mb-1 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-stone-900 to-stone-700 text-white dark:from-[#B6EADA] dark:to-emerald-300 dark:text-[#060b19] font-black text-base tracking-tighter shadow-md shrink-0 ring-1 ring-black/10 dark:ring-white/20"
+            aria-label="CasaHub · Recargar aplicación"
+            title="Toca para recargar CasaHub (hard refresh)"
           >
             CH
-          </Link>
+          </button>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
