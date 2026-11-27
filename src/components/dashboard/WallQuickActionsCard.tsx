@@ -26,7 +26,7 @@ export function WallQuickActionsCard() {
   };
 
   return (
-    <footer className="min-h-[64px] rounded-2xl liquid-glass px-4 py-2 flex flex-wrap items-center justify-between gap-3">
+    <footer className="sticky bottom-2 lg:bottom-0 z-20 shrink-0 h-16 rounded-2xl liquid-glass px-4 flex items-center justify-between gap-3">
       {/* Left: Quick Voice & YouTube Actions */}
       <div className="flex items-center gap-2">
         <button

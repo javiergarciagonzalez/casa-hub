@@ -53,7 +53,7 @@ export function UpcomingEventsCard({
       : getFallbackThreeDays(today);
 
   return (
-    <section className="h-full rounded-[30px] bg-white border border-stone-200/80 shadow-sm p-5 lg:p-6 flex flex-col gap-4">
+    <section className="h-full rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-4 lg:p-5 flex flex-col gap-3 min-h-0">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <CalendarDays className="w-5 h-5 text-sky-500" />
@@ -67,7 +67,7 @@ export function UpcomingEventsCard({
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1 min-h-0 overflow-y-auto no-scrollbar">
         {days.map((iso, idx) => {
           const dayEvents = events.filter((ev) => ev.start_at.slice(0, 10) === iso);
           const isToday = idx === 0;

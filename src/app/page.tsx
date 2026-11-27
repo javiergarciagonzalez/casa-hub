@@ -11,10 +11,6 @@ import {
 } from "lucide-react";
 import { WallQuickActionsCard } from "@/components/dashboard/WallQuickActionsCard";
 import {
-  ExpiryAlertBanner,
-  type ExpiringItemDTO,
-} from "@/components/dashboard/ExpiryAlertBanner";
-import {
   UpcomingEventsCard,
   type UpcomingEventDTO,
 } from "@/components/dashboard/UpcomingEventsCard";
@@ -52,7 +48,6 @@ interface DashboardPayload {
   shopping: ShoppingSummaryDTO;
   pantryTotal: number;
   pantryPreview: PantryPreviewDTO[];
-  expiringSoon: ExpiringItemDTO[];
 }
 
 function buildWeekDays(weekStartIso: string) {
@@ -134,25 +129,23 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex flex-col gap-4 lg:gap-5">
-      {data && <ExpiryAlertBanner items={data.expiringSoon} />}
-
+    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-5.5rem)] lg:overflow-hidden">
       {/* 1. Full-Width Horizontal Weekly Menu Block */}
-      <section className="rounded-[30px] bg-white border border-stone-200/80 shadow-sm p-4 lg:p-5 space-y-3">
+      <section className="shrink-0 rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-3.5 lg:p-4 space-y-2.5">
         <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <UtensilsCrossed className="w-5 h-5 text-amber-500" />
-            <h2 className="text-lg font-extrabold">Menú Semanal</h2>
+            <h2 className="text-base lg:text-lg font-extrabold">Menú Semanal</h2>
           </div>
           <Link
             href="/meals"
-            className="text-sm font-bold text-stone-600 dark:text-[#B6EADA] hover:underline min-h-[44px] flex items-center px-2"
+            className="text-xs lg:text-sm font-bold text-stone-600 dark:text-[#B6EADA] hover:underline flex items-center px-2 py-1"
           >
             Editar semana →
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2">
           {weekDays.map((day) => {
             const isToday = day.iso === data?.today;
             const lunch = data?.weekMeals.find(
@@ -165,18 +158,18 @@ export default function HomePage() {
             return (
               <div
                 key={day.iso}
-                className={`rounded-2xl border p-3 flex flex-col gap-2 ${
+                className={`rounded-2xl border p-2.5 flex flex-col gap-1.5 ${
                   isToday
                     ? "bg-amber-500/10 border-amber-500/50 ring-1 ring-amber-500/30"
                     : "bg-stone-50 dark:bg-[#0a1326] border-stone-200/80"
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-stone-500">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
                     {day.dayName}
                   </span>
                   <span
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold num-tabular ${
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-extrabold num-tabular ${
                       isToday
                         ? "bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19]"
                         : "bg-white dark:bg-[#162647] text-stone-700"
@@ -186,9 +179,9 @@ export default function HomePage() {
                   </span>
                 </div>
 
-                <div className="space-y-1.5 text-xs">
-                  <div className="rounded-xl bg-white/80 dark:bg-[#162647]/70 px-2.5 py-1.5">
-                    <span className="text-[10px] font-bold uppercase text-stone-400 block">
+                <div className="space-y-1 text-xs">
+                  <div className="rounded-lg bg-white/80 dark:bg-[#162647]/70 px-2 py-1">
+                    <span className="text-[9px] font-bold uppercase text-stone-400 block leading-none mb-0.5">
                       Comida
                     </span>
                     {lunch ? (
@@ -216,8 +209,8 @@ export default function HomePage() {
                     )}
                   </div>
 
-                  <div className="rounded-xl bg-white/80 dark:bg-[#162647]/70 px-2.5 py-1.5">
-                    <span className="text-[10px] font-bold uppercase text-stone-400 block">
+                  <div className="rounded-lg bg-white/80 dark:bg-[#162647]/70 px-2 py-1">
+                    <span className="text-[9px] font-bold uppercase text-stone-400 block leading-none mb-0.5">
                       Cena
                     </span>
                     {dinner ? (
@@ -251,87 +244,85 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 2. Shopping List (2 Columns inside, 6 cols) + 3-Day Calendar View (6 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5">
-        <div className="lg:col-span-6">
+      {/* 2. Middle Fill-Height Row: Shopping (2 cols, 5/12) + 3-Day Calendar (4/12) + Pantry (3/12) */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        <div className="lg:col-span-5 min-h-0">
           <ShoppingSummaryCard
             shopping={data?.shopping ?? { pendingCount: 0, previewItems: [] }}
             onCheckItem={(id) => void handleCheckShoppingItem(id)}
           />
         </div>
 
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-4 min-h-0">
           <UpcomingEventsCard
             events={data?.upcomingEvents ?? []}
             today={data?.today ?? ""}
             threeDayDates={data?.threeDayDates}
           />
         </div>
+
+        <div className="lg:col-span-3 min-h-0">
+          <section className="h-full rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-4 lg:p-5 flex flex-col gap-3 min-h-0">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Refrigerator className="w-5 h-5 text-sky-500" />
+                <h2 className="text-lg font-bold">Despensa</h2>
+                <span className="px-2 py-0.5 text-xs font-extrabold rounded-full bg-stone-100 text-stone-700 num-tabular">
+                  {data?.pantryTotal ?? 0}
+                </span>
+              </div>
+              <Link
+                href="/pantry"
+                className="text-sm font-bold text-stone-600 dark:text-[#B6EADA] hover:underline min-h-[48px] flex items-center px-1"
+              >
+                Abrir →
+              </Link>
+            </div>
+
+            {!data?.pantryPreview || data.pantryPreview.length === 0 ? (
+              <div className="flex-1 flex items-center justify-center rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 p-4 text-center">
+                <p className="text-xs text-stone-500">Despensa vacía</p>
+              </div>
+            ) : (
+              <div className="space-y-2 overflow-y-auto no-scrollbar pr-0.5">
+                {data.pantryPreview.slice(0, 8).map((item) => (
+                  <Link
+                    key={item.id}
+                    href="/pantry"
+                    className="rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 p-2 flex items-center gap-2.5 hover:bg-stone-100 transition-colors"
+                  >
+                    <VisualProductThumb
+                      name={item.name}
+                      aisle={item.aisle}
+                      imageUrl={item.image_url}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-xs lg:text-sm leading-tight truncate">
+                        {item.name}
+                      </p>
+                      <p className="text-[11px] font-semibold text-stone-500 num-tabular">
+                        {item.quantity} {item.unit}
+                      </p>
+                    </div>
+                    {item.days_left !== null && item.days_left <= 3 && (
+                      <span
+                        className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 inline-flex items-center gap-0.5 shrink-0"
+                        title="Caduca pronto"
+                      >
+                        <AlertTriangle className="w-3 h-3" />
+                        {item.days_left <= 0 ? "Hoy" : `${item.days_left}d`}
+                      </span>
+                    )}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
 
-      {/* 3. Pantry & Fridge Summary */}
-      <section className="rounded-[30px] bg-white border border-stone-200/80 shadow-sm p-5 lg:p-6 flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Refrigerator className="w-5 h-5 text-sky-500" />
-            <h2 className="text-lg font-bold">Despensa y Nevera</h2>
-            <span className="px-2.5 py-0.5 text-xs font-extrabold rounded-full bg-stone-100 text-stone-700 num-tabular">
-              {data?.pantryTotal ?? 0}
-            </span>
-          </div>
-          <Link
-            href="/pantry"
-            className="text-sm font-bold text-stone-600 dark:text-[#B6EADA] hover:underline min-h-[48px] flex items-center px-2"
-          >
-            Abrir →
-          </Link>
-        </div>
-
-        {!data?.pantryPreview || data.pantryPreview.length === 0 ? (
-          <div className="rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 p-5 text-center">
-            <p className="font-bold text-base">Despensa vacía</p>
-            <p className="text-xs text-stone-500 mt-1">
-              Añade lo que tienes en casa para evitar compras duplicadas.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {data.pantryPreview.slice(0, 8).map((item) => (
-              <Link
-                key={item.id}
-                href="/pantry"
-                className="rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 p-2.5 flex items-center gap-3 hover:bg-stone-100 transition-colors"
-              >
-                <VisualProductThumb
-                  name={item.name}
-                  aisle={item.aisle}
-                  imageUrl={item.image_url}
-                  size="sm"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="font-bold text-sm leading-tight truncate">
-                    {item.name}
-                  </p>
-                  <p className="text-xs font-semibold text-stone-500 num-tabular">
-                    {item.quantity} {item.unit}
-                  </p>
-                </div>
-                {item.days_left !== null && item.days_left <= 3 && (
-                  <span
-                    className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 inline-flex items-center gap-0.5 shrink-0"
-                    title="Caduca pronto"
-                  >
-                    <AlertTriangle className="w-3 h-3" />
-                    {item.days_left <= 0 ? "Hoy" : `${item.days_left}d`}
-                  </span>
-                )}
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* 4. Bottom Action & Quick Timers Footer (same height as Header) */}
+      {/* 3. Sticky Bottom Action & Quick Timers Footer (same height as Header) */}
       <WallQuickActionsCard />
     </div>
   );

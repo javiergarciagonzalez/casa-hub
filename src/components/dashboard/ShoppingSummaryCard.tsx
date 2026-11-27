@@ -26,7 +26,7 @@ export function ShoppingSummaryCard({
   onCheckItem,
 }: ShoppingSummaryCardProps) {
   return (
-    <section className="rounded-[30px] bg-white border border-stone-200/80 shadow-sm p-5 lg:p-6 flex flex-col justify-between gap-4">
+    <section className="h-full rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-4 lg:p-5 flex flex-col gap-3 min-h-0">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <ShoppingCart className="w-5 h-5 text-emerald-600 dark:text-[#B6EADA]" />
@@ -51,13 +51,13 @@ export function ShoppingSummaryCard({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {shopping.previewItems.slice(0, 6).map((item) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto no-scrollbar pr-0.5">
+          {shopping.previewItems.slice(0, 8).map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onCheckItem?.(item.id)}
-              className="group min-h-[68px] rounded-2xl bg-stone-50 dark:bg-[#0a1326] hover:bg-emerald-500/10 border border-stone-200/80 p-2.5 flex items-center gap-3 text-left transition-all"
+              className="group min-h-[58px] rounded-2xl bg-stone-50 dark:bg-[#0a1326] hover:bg-emerald-500/10 border border-stone-200/80 p-2 flex items-center gap-2.5 text-left transition-all"
               title="Toca para marcar como completado"
             >
               <VisualProductThumb
