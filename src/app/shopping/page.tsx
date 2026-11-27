@@ -49,6 +49,8 @@ export default function ShoppingPage() {
   const [manualAisle, setManualAisle] = useState(false);
   const [showCompleted, setShowCompleted] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [editingQtyId, setEditingQtyId] = useState<number | null>(null);
+  const [editingQtyValue, setEditingQtyValue] = useState("");
 
   const loadShopping = useCallback(async () => {
     try {
@@ -156,6 +158,20 @@ export default function ShoppingPage() {
     void loadShopping();
   };
 
+  const handleSaveQuantity = async (id: number) => {
+    const clean = editingQtyValue.trim() || "1";
+    setEditingQtyId(null);
+    setItems((prev) =>
+      prev.map((i) => (i.id === id ? { ...i, quantity: clean } : i))
+    );
+    await fetch(`/api/shopping/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quantity: clean }),
+    });
+    void loadShopping();
+  };
+
   const pendingItems = useMemo(
     () => items.filter((i) => i.is_checked === 0),
     [items]
@@ -242,12 +258,24 @@ export default function ShoppingPage() {
         <div className="flex flex-wrap gap-2">
           <input
             type="text"
+            list="shopping-qty-presets"
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
-            placeholder="Cant."
-            className="w-24 min-h-[54px] px-3 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-base font-semibold text-center"
-            aria-label="Cantidad"
+            placeholder="Cant. / Peso"
+            className="w-28 min-h-[54px] px-3 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm font-semibold text-center"
+            aria-label="Cantidad o peso"
           />
+          <datalist id="shopping-qty-presets">
+            <option value="1" />
+            <option value="2" />
+            <option value="3" />
+            <option value="250 g" />
+            <option value="500 g" />
+            <option value="1 kg" />
+            <option value="1 L" />
+            <option value="2 L" />
+            <option value="1 pack" />
+          </datalist>
           <select
             value={aisle}
             onChange={(e) => {
@@ -430,7 +458,7 @@ export default function ShoppingPage() {
                       <button
                         type="button"
                         onClick={() => void handleToggleChecked(item)}
-                        className="flex-1 min-h-[72px] px-3 py-2 flex items-center gap-3.5 text-left"
+                        className="flex-1 min-h-[72px] px-3 py-2 flex items-center gap-3.5 text-left min-w-0"
                       >
                         <Circle className="w-7 h-7 text-stone-400 shrink-0" />
                         <VisualProductThumb
@@ -443,16 +471,46 @@ export default function ShoppingPage() {
                           <span className="font-bold text-base lg:text-lg block whitespace-normal break-words">
                             {item.name}
                           </span>
-                          <span className="text-xs font-semibold text-stone-500 num-tabular">
-                            Cantidad: {item.quantity}
-                          </span>
                         </div>
                       </button>
+
+                      {editingQtyId === item.id ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void handleSaveQuantity(item.id);
+                          }}
+                          className="flex items-center gap-1 shrink-0"
+                        >
+                          <input
+                            type="text"
+                            autoFocus
+                            list="shopping-qty-presets"
+                            value={editingQtyValue}
+                            onChange={(e) => setEditingQtyValue(e.target.value)}
+                            onBlur={() => void handleSaveQuantity(item.id)}
+                            className="w-24 min-h-[44px] px-2.5 rounded-xl bg-white dark:bg-[#162647] border border-emerald-500 text-sm font-bold text-center num-tabular"
+                            aria-label={`Editar cantidad de ${item.name}`}
+                          />
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingQtyId(item.id);
+                            setEditingQtyValue(item.quantity);
+                          }}
+                          className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-[#162647] border border-stone-200/80 text-xs font-extrabold num-tabular shrink-0 hover:border-emerald-500/60"
+                          title="Toca para editar cantidad o peso"
+                        >
+                          {item.quantity}
+                        </button>
+                      )}
 
                       <button
                         type="button"
                         onClick={() => void handleDelete(item.id)}
-                        className="min-h-[48px] min-w-[48px] rounded-xl flex items-center justify-center text-stone-400 hover:text-rose-600"
+                        className="min-h-[48px] min-w-[48px] rounded-xl flex items-center justify-center text-stone-400 hover:text-rose-600 shrink-0"
                         aria-label={`Eliminar ${item.name}`}
                       >
                         <Trash2 className="w-5 h-5" />
