@@ -42,11 +42,12 @@ async function fetchFeedEvents(
   feed: IcalFeed,
   startDate: string,
   endDate: string,
-  db: CasaHubDb
+  db: CasaHubDb,
+  forceRefresh = false
 ): Promise<ParsedIcsEvent[]> {
   const now = Date.now();
   const cached = icalCache.get(feed.id);
-  if (cached && cached.expiresAt > now) {
+  if (!forceRefresh && cached && cached.expiresAt > now) {
     return cached.events.filter((ev) => {
       const d = ev.start_at.slice(0, 10);
       return d >= startDate && d <= endDate;
@@ -100,7 +101,8 @@ export async function listUnifiedCalendarEvents(
   startDate: string,
   endDate: string,
   memberId?: number | null,
-  db: CasaHubDb = getDb()
+  db: CasaHubDb = getDb(),
+  forceRefresh = false
 ): Promise<UnifiedCalendarEvent[]> {
   const localRows = db
     .select({
@@ -153,7 +155,7 @@ export async function listUnifiedCalendarEvents(
 
   for (const feed of enabledFeeds) {
     if (memberId && feed.member_id !== memberId) continue;
-    const feedEvents = await fetchFeedEvents(feed, startDate, endDate, db);
+    const feedEvents = await fetchFeedEvents(feed, startDate, endDate, db, forceRefresh);
     for (const ev of feedEvents) {
       unified.push({
         id: `ical-${feed.id}-${ev.uid}`,

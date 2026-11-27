@@ -13,11 +13,14 @@ export async function GET(req: Request) {
     const end = url.searchParams.get("end") || today;
     const memberIdParam = url.searchParams.get("memberId");
     const memberId = memberIdParam ? Number(memberIdParam) : null;
+    const forceRefresh = url.searchParams.get("refresh") === "1";
 
     const events = await listUnifiedCalendarEvents(
       start,
       end,
-      Number.isInteger(memberId) && memberId! > 0 ? memberId : null
+      Number.isInteger(memberId) && memberId! > 0 ? memberId : null,
+      undefined,
+      forceRefresh
     );
     return NextResponse.json(events);
   } catch (error) {

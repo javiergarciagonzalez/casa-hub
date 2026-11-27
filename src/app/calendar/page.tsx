@@ -9,6 +9,7 @@ import {
   Trash2,
   MapPin,
   Calendar as CalendarIcon,
+  RefreshCw,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import type { UnifiedCalendarEvent } from "@/lib/repos/calendar";
@@ -36,6 +37,7 @@ export default function CalendarPage() {
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [selectedMemberId, setSelectedMemberId] = useState<number | null>(null);
   const [events, setEvents] = useState<UnifiedCalendarEvent[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Create / View Event Modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -75,17 +77,23 @@ export default function CalendarPage() {
     return { start: toIso(days[0]), end: toIso(days[days.length - 1]), days };
   }, [view, anchorDate]);
 
-  const loadEvents = useCallback(async () => {
-    const params = new URLSearchParams({
-      start: range.start,
-      end: range.end,
-    });
-    if (selectedMemberId) params.set("memberId", String(selectedMemberId));
-    const res = await fetch(`/api/calendar/events?${params.toString()}`, {
-      cache: "no-store",
-    });
-    if (res.ok) {
-      setEvents((await res.json()) as UnifiedCalendarEvent[]);
+  const loadEvents = useCallback(async (force = false) => {
+    if (force) setRefreshing(true);
+    try {
+      const params = new URLSearchParams({
+        start: range.start,
+        end: range.end,
+      });
+      if (selectedMemberId) params.set("memberId", String(selectedMemberId));
+      if (force) params.set("refresh", "1");
+      const res = await fetch(`/api/calendar/events?${params.toString()}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        setEvents((await res.json()) as UnifiedCalendarEvent[]);
+      }
+    } finally {
+      if (force) setRefreshing(false);
     }
   }, [range.start, range.end, selectedMemberId]);
 
@@ -202,6 +210,17 @@ export default function CalendarPage() {
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={() => void loadEvents(true)}
+            disabled={refreshing}
+            className="min-h-[48px] px-3.5 rounded-2xl bg-stone-100 hover:bg-stone-200 font-semibold text-sm flex items-center gap-2"
+            title="Forzar refresco de Google Calendar"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+            <span className="hidden sm:inline">Actualizar</span>
+          </button>
 
           <button
             type="button"

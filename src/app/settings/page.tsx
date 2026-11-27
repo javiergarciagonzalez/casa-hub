@@ -103,6 +103,12 @@ export default function SettingsPage() {
   );
   const googleConnected = Boolean(settings.google_refresh_token);
 
+  // Mealie (NAS Recipe Server)
+  const [mealieUrl, setMealieUrl] = useState(
+    settings.mealie_url || "http://mealie:9000"
+  );
+  const [mealieToken, setMealieToken] = useState(settings.mealie_api_token || "");
+
   // Security PIN
   const [newPin, setNewPin] = useState(settings.settings_pin || "");
   const [toast, setToast] = useState("");
@@ -120,6 +126,8 @@ export default function SettingsPage() {
     setWifiSecurity(settings.wifi_security || "WPA");
     setGoogleClientId(settings.google_client_id || "");
     setGoogleClientSecret(settings.google_client_secret || "");
+    setMealieUrl(settings.mealie_url || "http://mealie:9000");
+    setMealieToken(settings.mealie_api_token || "");
     setNewPin(settings.settings_pin || "");
   }, [settings]);
 
@@ -628,6 +636,62 @@ export default function SettingsPage() {
               : "https://casa.garciagon.com/api/google/callback"}
           </code>
         </p>
+      </section>
+
+      {/* 3.6 Mealie (Recetario en NAS) */}
+      <section className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-5 lg:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold">Mealie (Recetario y Scraper en NAS)</h2>
+            <p className="text-xs text-stone-500">
+              Conecta tu instancia de Mealie para importar recetas de webs españolas
+              (Directo al Paladar, Recetas de Rechupete, Bon Viveur...) con fotos reales.
+            </p>
+          </div>
+          <span
+            className={`text-xs font-bold px-3 py-1 rounded-full ${
+              mealieToken.trim()
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : "bg-stone-100 text-stone-600"
+            }`}
+          >
+            {mealieToken.trim() ? "✓ Token configurado" : "Sin configurar"}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            type="url"
+            value={mealieUrl}
+            onChange={(e) => setMealieUrl(e.target.value)}
+            placeholder="URL de Mealie (ej: http://mealie:9000)"
+            className="min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+          />
+          <input
+            type="password"
+            value={mealieToken}
+            onChange={(e) => setMealieToken(e.target.value)}
+            placeholder="API Token de Mealie (Perfil → API Tokens)"
+            className="min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            void saveSettingsPatch(
+              {
+                mealie_url: mealieUrl.trim(),
+                mealie_api_token: mealieToken.trim(),
+              },
+              "Conexión con Mealie guardada"
+            )
+          }
+          className="min-h-[48px] px-5 rounded-xl btn-primary font-semibold text-sm inline-flex items-center gap-2"
+        >
+          <Save className="w-4 h-4" />
+          Guardar Mealie
+        </button>
       </section>
 
       {/* 4. Display & Ambient */}
