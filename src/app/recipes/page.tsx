@@ -429,7 +429,8 @@ function RecipesContent() {
               {filteredRecipes.map((recipe) => (
                 <article
                   key={recipe.id}
-                  className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm overflow-hidden flex flex-col justify-between"
+                  onClick={() => setCookingRecipe(recipe)}
+                  className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm overflow-hidden flex flex-col justify-between cursor-pointer hover:shadow-md transition-shadow"
                 >
                   <div>
                     {/* Visual Hero Photo */}
@@ -448,7 +449,10 @@ function RecipesContent() {
                       )}
                       <button
                         type="button"
-                        onClick={() => void handleToggleFavorite(recipe)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleToggleFavorite(recipe);
+                        }}
                         className="absolute top-3 right-3 w-11 h-11 rounded-full bg-black/45 backdrop-blur-md text-white flex items-center justify-center"
                         aria-label="Marcar favorita"
                       >
@@ -492,7 +496,10 @@ function RecipesContent() {
                   <div className="px-4 pb-4 pt-2 flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setCookingRecipe(recipe)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCookingRecipe(recipe);
+                      }}
                       className="flex-1 min-h-[48px] rounded-2xl btn-primary font-bold text-sm flex items-center justify-center gap-2"
                     >
                       <ChefHat className="w-5 h-5" />
@@ -500,7 +507,10 @@ function RecipesContent() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleDelete(recipe.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleDelete(recipe.id);
+                      }}
                       className="min-h-[48px] min-w-[48px] rounded-2xl bg-stone-100 text-rose-600 flex items-center justify-center"
                       aria-label={`Eliminar ${recipe.title}`}
                     >
