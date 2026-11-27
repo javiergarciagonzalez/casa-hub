@@ -187,7 +187,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             CH
           </button>
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => item.href !== "/settings").map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
             return (
@@ -195,6 +195,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={`flex flex-col items-center justify-center w-full min-h-[60px] rounded-2xl px-1 py-1.5 transition-all ${
+                  active
+                    ? "bg-stone-900 text-white shadow-md dark:bg-[#B6EADA] dark:text-[#060b19] font-bold"
+                    : "text-stone-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-white/10"
+                }`}
+              >
+                <Icon className="w-6 h-6 shrink-0" />
+                <span className="text-[11px] font-semibold mt-1 leading-tight text-center">
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Settings pinned at the bottom of the side rail */}
+        <div className="w-full px-2 pt-2 border-t border-stone-200/50 dark:border-white/10">
+          {NAV_ITEMS.filter((item) => item.href === "/settings").map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-col items-center justify-center w-full min-h-[56px] rounded-2xl px-1 py-1.5 transition-all ${
                   active
                     ? "bg-stone-900 text-white shadow-md dark:bg-[#B6EADA] dark:text-[#060b19] font-bold"
                     : "text-stone-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-white/10"

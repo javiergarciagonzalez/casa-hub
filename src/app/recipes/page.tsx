@@ -22,10 +22,8 @@ import type { RecipeDTO } from "@/lib/repos/recipes";
 import type { RecommendedRecipeDTO } from "@/lib/recipe-recommender";
 import type { ImportedRecipeDraft } from "@/lib/recipe-importer";
 import type { DiscoverRecipeDTO } from "@/lib/mealdb";
-import type { MealieRecipeCardDTO } from "@/lib/mealie";
 import { CookingModeModal } from "@/components/CookingModeModal";
 import { guessAisle } from "@/lib/aisles";
-import Link from "next/link";
 
 const API_CATEGORIES = [
   { key: "Chicken", label: "🍗 Pollo" },
@@ -41,20 +39,12 @@ function RecipesContent() {
   const cookIdParam = searchParams.get("cook");
   const newParam = searchParams.get("new");
 
-  const [tab, setTab] = useState<"mine" | "mealie" | "discover">("mine");
+  const [tab, setTab] = useState<"mine" | "discover">("mine");
   const [recipes, setRecipes] = useState<RecommendedRecipeDTO[]>([]);
   const [query, setQuery] = useState("");
   const [onlyFavs, setOnlyFavs] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [cookingRecipe, setCookingRecipe] = useState<RecipeDTO | null>(null);
-
-  // Mealie NAS state
-  const [mealieConnected, setMealieConnected] = useState<boolean | null>(null);
-  const [mealieRecipes, setMealieRecipes] = useState<MealieRecipeCardDTO[]>([]);
-  const [mealieQuery, setMealieQuery] = useState("");
-  const [mealieImportUrl, setMealieImportUrl] = useState("");
-  const [mealieLoading, setMealieLoading] = useState(false);
-  const [mealieImporting, setMealieImporting] = useState(false);
 
   // Discover API state (TheMealDB)
   const [discoverQuery, setDiscoverQuery] = useState("");
@@ -106,38 +96,12 @@ function RecipesContent() {
     }
   }, []);
 
-  const loadMealie = useCallback(async (q = "") => {
-    setMealieLoading(true);
-    try {
-      const url = q.trim()
-        ? `/api/mealie/recipes?q=${encodeURIComponent(q.trim())}`
-        : "/api/mealie/recipes";
-      const res = await fetch(url, { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          connected: boolean;
-          recipes: MealieRecipeCardDTO[];
-        };
-        setMealieConnected(data.connected);
-        setMealieRecipes(data.recipes || []);
-      }
-    } finally {
-      setMealieLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     void loadRecipes();
     const onVoiceUpdate = () => void loadRecipes();
     window.addEventListener("casahub:voice-updated", onVoiceUpdate);
     return () => window.removeEventListener("casahub:voice-updated", onVoiceUpdate);
   }, [loadRecipes]);
-
-  useEffect(() => {
-    if (tab === "mealie" && mealieConnected === null) {
-      void loadMealie("");
-    }
-  }, [tab, mealieConnected, loadMealie]);
 
   useEffect(() => {
     if (tab === "discover" && discoverList.length === 0) {
@@ -325,89 +289,6 @@ function RecipesContent() {
     }
   };
 
-  const handleImportViaMealie = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!mealieImportUrl.trim()) return;
-    setMealieImporting(true);
-    try {
-      const res = await fetch("/api/mealie/import-url", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: mealieImportUrl.trim(), saveToCasaHub: true }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setMealieImportUrl("");
-        setToastMsg(`Importada "${data.recipe?.name}" con Mealie y guardada en tu recetario.`);
-        window.setTimeout(() => setToastMsg(""), 4000);
-        void loadMealie(mealieQuery);
-        void loadRecipes();
-      } else {
-        setToastMsg(data.error || "Error importando desde Mealie");
-        window.setTimeout(() => setToastMsg(""), 4000);
-      }
-    } finally {
-      setMealieImporting(false);
-    }
-  };
-
-  const handleCookMealieRecipe = async (item: MealieRecipeCardDTO) => {
-    const res = await fetch(`/api/mealie/recipes?slug=${encodeURIComponent(item.slug)}`);
-    const detail = res.ok
-      ? ((await res.json()) as { recipe?: MealieRecipeCardDTO }).recipe ?? item
-      : item;
-
-    setCookingRecipe({
-      id: -1,
-      title: detail.name,
-      description: detail.description || null,
-      image_url: detail.image_url,
-      source_url: detail.org_url,
-      prep_minutes: detail.prep_minutes,
-      cook_minutes: detail.cook_minutes,
-      servings: detail.servings,
-      meal_type: "ambos",
-      prep_effort: "poca_prep",
-      mood: "casero",
-      cuisine: "española",
-      tags: detail.tags,
-      ingredients: detail.ingredients,
-      steps: detail.steps,
-      is_favorite: 0,
-      created_at: "",
-      updated_at: "",
-    });
-  };
-
-  const handleSaveMealieToCasaHub = async (item: MealieRecipeCardDTO) => {
-    const resDetail = await fetch(`/api/mealie/recipes?slug=${encodeURIComponent(item.slug)}`);
-    const detail = resDetail.ok
-      ? ((await resDetail.json()) as { recipe?: MealieRecipeCardDTO }).recipe ?? item
-      : item;
-
-    const res = await fetch("/api/recipes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: detail.name,
-        description: detail.description || null,
-        image_url: detail.image_url,
-        source_url: detail.org_url,
-        prep_minutes: detail.prep_minutes,
-        cook_minutes: detail.cook_minutes,
-        servings: detail.servings,
-        tags: detail.tags,
-        ingredients: detail.ingredients,
-        steps: detail.steps,
-      }),
-    });
-    if (res.ok) {
-      setToastMsg(`"${detail.name}" guardada en Mi Recetario.`);
-      window.setTimeout(() => setToastMsg(""), 3500);
-      void loadRecipes();
-    }
-  };
-
   const handleCookDiscovered = (item: DiscoverRecipeDTO) => {
     const tempRecipe: RecipeDTO = {
       id: -1,
@@ -457,7 +338,7 @@ function RecipesContent() {
           <button
             type="button"
             onClick={() => setTab("mine")}
-            className={`min-h-[52px] px-4 rounded-2xl border font-bold text-sm flex items-center gap-2 transition-colors ${
+            className={`min-h-[52px] px-5 rounded-2xl border font-bold text-sm flex items-center gap-2 transition-colors ${
               tab === "mine"
                 ? "bg-stone-900 text-white border-stone-900 dark:bg-[#B6EADA] dark:text-[#060b19]"
                 : "bg-white border-stone-200/80 text-stone-700"
@@ -469,28 +350,15 @@ function RecipesContent() {
 
           <button
             type="button"
-            onClick={() => setTab("mealie")}
-            className={`min-h-[52px] px-4 rounded-2xl border font-bold text-sm flex items-center gap-2 transition-colors ${
-              tab === "mealie"
-                ? "bg-stone-900 text-white border-stone-900 dark:bg-[#B6EADA] dark:text-[#060b19]"
-                : "bg-white border-stone-200/80 text-stone-700"
-            }`}
-          >
-            <Sparkles className="w-5 h-5 text-amber-500" />
-            <span>Mealie (NAS)</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => setTab("discover")}
-            className={`min-h-[52px] px-4 rounded-2xl border font-bold text-sm flex items-center gap-2 transition-colors ${
+            className={`min-h-[52px] px-5 rounded-2xl border font-bold text-sm flex items-center gap-2 transition-colors ${
               tab === "discover"
                 ? "bg-stone-900 text-white border-stone-900 dark:bg-[#B6EADA] dark:text-[#060b19]"
                 : "bg-white border-stone-200/80 text-stone-700"
             }`}
           >
             <Globe className="w-5 h-5" />
-            <span>Descubrir (API)</span>
+            <span>Descubrir Recetas (API con Fotos)</span>
           </button>
         </div>
 
@@ -644,129 +512,6 @@ function RecipesContent() {
             </div>
           )}
         </>
-      ) : tab === "mealie" ? (
-        <div className="space-y-4">
-          {mealieConnected === false ? (
-            <div className="rounded-[28px] bg-white border border-stone-200/80 p-8 text-center space-y-3">
-              <Sparkles className="w-10 h-10 mx-auto text-amber-500" />
-              <h2 className="text-xl font-bold">Conecta Mealie en tu NAS</h2>
-              <p className="text-sm text-stone-500 max-w-xl mx-auto">
-                Mealie incluye <code>recipe-scrapers</code> para extraer ingredientes,
-                pasos y fotos de webs españolas (Directo al Paladar, Recetas de Rechupete,
-                Bon Viveur, Javi Recetas...). Configura su URL y API Token en Ajustes.
-              </p>
-              <Link
-                href="/settings"
-                className="inline-flex min-h-[48px] px-5 rounded-2xl btn-primary font-bold items-center"
-              >
-                Configurar Mealie en Ajustes →
-              </Link>
-            </div>
-          ) : (
-            <>
-              <div className="rounded-[28px] bg-white border border-stone-200/80 p-4 grid grid-cols-1 lg:grid-cols-2 gap-3">
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void loadMealie(mealieQuery);
-                  }}
-                  className="flex gap-2"
-                >
-                  <input
-                    type="text"
-                    value={mealieQuery}
-                    onChange={(e) => setMealieQuery(e.target.value)}
-                    placeholder="Buscar en tus recetas de Mealie..."
-                    className="flex-1 min-h-[48px] px-4 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    className="min-h-[48px] px-4 rounded-2xl bg-stone-100 font-bold text-sm"
-                  >
-                    Buscar
-                  </button>
-                </form>
-
-                <form onSubmit={handleImportViaMealie} className="flex gap-2">
-                  <input
-                    type="url"
-                    required
-                    value={mealieImportUrl}
-                    onChange={(e) => setMealieImportUrl(e.target.value)}
-                    placeholder="Pega URL española (directoalpaladar, bonviveur...)"
-                    className="flex-1 min-h-[48px] px-4 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    disabled={mealieImporting}
-                    className="min-h-[48px] px-4 rounded-2xl btn-primary font-bold text-sm shrink-0"
-                  >
-                    {mealieImporting ? "Importando..." : "Importar URL"}
-                  </button>
-                </form>
-              </div>
-
-              {mealieLoading ? (
-                <div className="rounded-3xl bg-white border border-stone-200/80 p-10 text-center text-stone-500">
-                  Cargando recetas de Mealie...
-                </div>
-              ) : mealieRecipes.length === 0 ? (
-                <div className="rounded-3xl bg-white border border-stone-200/80 p-10 text-center text-stone-500">
-                  No hay recetas en Mealie todavía. Pega una URL arriba para importarla.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {mealieRecipes.map((item) => (
-                    <article
-                      key={item.id}
-                      className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm overflow-hidden flex flex-col justify-between"
-                    >
-                      <div>
-                        <div className="relative h-44 w-full bg-stone-900">
-                          <img
-                            src={item.image_url}
-                            alt={item.name}
-                            loading="lazy"
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <div className="p-4 space-y-1.5">
-                          <h3 className="text-lg font-extrabold leading-snug">
-                            {item.name}
-                          </h3>
-                          {item.description && (
-                            <p className="text-xs text-stone-500 line-clamp-2">
-                              {item.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="px-4 pb-4 flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleCookMealieRecipe(item)}
-                          className="flex-1 min-h-[48px] rounded-2xl btn-primary font-bold text-sm flex items-center justify-center gap-2"
-                        >
-                          <ChefHat className="w-4 h-4" />
-                          Cocinar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleSaveMealieToCasaHub(item)}
-                          className="min-h-[48px] px-4 rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold text-sm flex items-center gap-1.5"
-                        >
-                          <BookmarkPlus className="w-4 h-4" />
-                          Guardar
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </div>
       ) : (
         /* Discover Recipes from TheMealDB API */
         <div className="space-y-4">
