@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Minus,
@@ -22,7 +23,12 @@ export function CookingModeModal({
   onClose: () => void;
 }) {
   const { addTimer, setDrawerOpen } = useTimers();
+  const [mounted, setMounted] = useState(false);
   const [servings, setServings] = useState(recipe.servings || 2);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(
     () => new Set()
   );
@@ -97,8 +103,10 @@ export function CookingModeModal({
     setTimeout(() => setShoppingSent(false), 3000);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-[#eef3f9]/95 dark:bg-[#060b19]/95 backdrop-blur-2xl flex flex-col">
+  if (!mounted) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[75] h-[100dvh] w-screen bg-[#eef3f9] dark:bg-[#060b19] flex flex-col overflow-hidden">
       {/* Top Bar */}
       <header className="h-16 px-4 lg:px-6 bg-white dark:bg-[#0f1b33] border-b border-stone-200/80 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -121,7 +129,7 @@ export function CookingModeModal({
       </header>
 
       {/* Main 2-column body */}
-      <div className="flex-1 overflow-y-auto overscroll-contain p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1600px] w-full mx-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1600px] w-full mx-auto">
         {/* Left: Ingredients (1/3) */}
         <aside className="lg:col-span-4 rounded-3xl bg-white border border-stone-200/80 p-5 flex flex-col gap-4 h-fit">
           <div className="flex items-center justify-between gap-2">
@@ -259,6 +267,7 @@ export function CookingModeModal({
           })}
         </section>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
