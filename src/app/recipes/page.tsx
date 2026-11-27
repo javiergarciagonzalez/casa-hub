@@ -17,6 +17,7 @@ import {
   QrCode,
   Globe,
   BookmarkPlus,
+  Share2,
 } from "lucide-react";
 import type { RecipeDTO } from "@/lib/repos/recipes";
 import type { RecommendedRecipeDTO } from "@/lib/recipe-recommender";
@@ -24,6 +25,7 @@ import type { ImportedRecipeDraft } from "@/lib/recipe-importer";
 import type { DiscoverRecipeDTO } from "@/lib/mealdb";
 import { CookingModeModal } from "@/components/CookingModeModal";
 import { guessAisle } from "@/lib/aisles";
+import { shareRecipeUrl } from "@/lib/share-recipe";
 
 const API_CATEGORIES = [
   { key: "Chicken", label: "🍗 Pollo" },
@@ -108,6 +110,28 @@ function RecipesContent() {
       void loadDiscover("", discoverCategory);
     }
   }, [tab, discoverList.length, discoverCategory, loadDiscover]);
+
+  const openCookingMode = useCallback((recipe: RecipeDTO) => {
+    setCookingRecipe(recipe);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `/recipes?cook=${recipe.id}`);
+    }
+  }, []);
+
+  const closeCookingMode = useCallback(() => {
+    setCookingRecipe(null);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", "/recipes");
+    }
+  }, []);
+
+  const handleShareRecipe = useCallback(async (recipe: { id: number; title: string }) => {
+    const result = await shareRecipeUrl(recipe);
+    if (result === "copied") {
+      setToastMsg(`Enlace copiado: /recipes/${recipe.id}`);
+      setTimeout(() => setToastMsg(""), 2500);
+    }
+  }, []);
 
   useEffect(() => {
     if (cookIdParam && recipes.length > 0) {
@@ -429,7 +453,7 @@ function RecipesContent() {
               {filteredRecipes.map((recipe) => (
                 <article
                   key={recipe.id}
-                  onClick={() => setCookingRecipe(recipe)}
+                  onClick={() => openCookingMode(recipe)}
                   className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm overflow-hidden flex flex-col justify-between cursor-pointer hover:shadow-md transition-shadow"
                 >
                   <div>
@@ -498,12 +522,23 @@ function RecipesContent() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setCookingRecipe(recipe);
+                        openCookingMode(recipe);
                       }}
                       className="flex-1 min-h-[48px] rounded-2xl btn-primary font-bold text-sm flex items-center justify-center gap-2"
                     >
                       <ChefHat className="w-5 h-5" />
                       Cocinar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleShareRecipe(recipe);
+                      }}
+                      className="min-h-[48px] min-w-[48px] rounded-2xl bg-stone-100 text-stone-700 flex items-center justify-center"
+                      aria-label={`Compartir ${recipe.title}`}
+                    >
+                      <Share2 className="w-5 h-5" />
                     </button>
                     <button
                       type="button"
@@ -814,7 +849,7 @@ function RecipesContent() {
       {cookingRecipe && (
         <CookingModeModal
           recipe={cookingRecipe}
-          onClose={() => setCookingRecipe(null)}
+          onClose={closeCookingMode}
         />
       )}
     </div>

@@ -11,9 +11,13 @@ import {
   Timer,
   ShoppingCart,
   Monitor,
+  Share2,
+  Check,
 } from "lucide-react";
 import { useTimers } from "@/context/TimerContext";
 import type { RecipeDTO } from "@/lib/repos/recipes";
+import { shareRecipeUrl } from "@/lib/share-recipe";
+import { scaleIngredient } from "@/lib/ingredient-scaler";
 
 export function CookingModeModal({
   recipe,
@@ -35,6 +39,15 @@ export function CookingModeModal({
   const [checkedSteps, setCheckedSteps] = useState<Set<number>>(() => new Set());
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [shoppingSent, setShoppingSent] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleShare = async () => {
+    const result = await shareRecipeUrl({ id: recipe.id, title: recipe.title });
+    if (result === "copied") {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
 
   useEffect(() => {
     let sentinel: { release: () => Promise<void> } | null = null;
@@ -85,16 +98,13 @@ export function CookingModeModal({
 
   const handleSendToShopping = async () => {
     for (const ing of recipe.ingredients) {
-      const scaled =
-        ing.quantity !== null
-          ? `${Number((ing.quantity * scaleFactor).toFixed(1))} ${ing.unit}`.trim()
-          : ing.unit || "1";
+      const scaled = scaleIngredient(ing, scaleFactor);
       await fetch("/api/shopping", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: ing.name,
-          quantity: scaled,
+          name: scaled.name,
+          quantity: scaled.shoppingQty,
           aisle: ing.aisle || "otros",
         }),
       });
@@ -118,14 +128,34 @@ export function CookingModeModal({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-[48px] px-4 rounded-xl bg-stone-100 hover:bg-stone-200 font-semibold text-sm flex items-center gap-2 shrink-0"
-        >
-          <X className="w-5 h-5" />
-          Salir
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            className="min-h-[48px] px-4 rounded-xl bg-stone-100 hover:bg-stone-200 font-semibold text-sm flex items-center gap-2"
+            aria-label="Compartir receta"
+          >
+            {copied ? (
+              <>
+                <Check className="w-4 h-4 text-emerald-600" />
+                <span className="hidden sm:inline">¡Copiado!</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-4 h-4" />
+                <span className="hidden sm:inline">Compartir</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[48px] px-4 rounded-xl bg-stone-100 hover:bg-stone-200 font-semibold text-sm flex items-center gap-2"
+          >
+            <X className="w-5 h-5" />
+            Salir
+          </button>
+        </div>
       </header>
 
       {/* Main 2-column body */}
@@ -160,10 +190,7 @@ export function CookingModeModal({
           <div className="space-y-2">
             {recipe.ingredients.map((ing, idx) => {
               const checked = checkedIngredients.has(idx);
-              const qtyText =
-                ing.quantity !== null
-                  ? `${Number((ing.quantity * scaleFactor).toFixed(1))} ${ing.unit}`.trim()
-                  : ing.unit;
+              const scaled = scaleIngredient(ing, scaleFactor);
               return (
                 <button
                   key={idx}
@@ -185,11 +212,11 @@ export function CookingModeModal({
                       checked ? "line-through" : ""
                     }`}
                   >
-                    {ing.name}
+                    {scaled.name}
                   </span>
-                  {qtyText && (
+                  {scaled.qtyText && (
                     <span className="text-sm font-semibold text-stone-500 num-tabular shrink-0">
-                      {qtyText}
+                      {scaled.qtyText}
                     </span>
                   )}
                 </button>
