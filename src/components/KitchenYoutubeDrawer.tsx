@@ -17,12 +17,12 @@ import type { YoutubeVideoResult } from "@/lib/youtube-search";
 
 const QUICK_TOPICS = [
   { label: "🍳 Recetas rápidas", q: "recetas rapidas faciles españolas" },
+  { label: "🥗 Rápida y saludable", q: "recetas rapidas y saludables" },
+  { label: "👶 Para bebés", q: "recetas blw para bebes" },
   { label: "👨‍🍳 Diego Doal", q: "diego doal" },
   { label: "🍳 Cocina con Coqui", q: "cocina con coqui" },
   { label: "🔥 Alfredo Vozmediano", q: "alfredo vozmediano" },
   { label: "🍟 Airfryer", q: "recetas freidora de aire faciles" },
-  { label: "🍝 Pasta italiana", q: "recetas pasta italiana autentica" },
-  { label: "🍰 Postres caseros", q: "postres caseros faciles rapidos" },
   { label: "📺 Noticias 24h", q: "rtve noticias 24h directo" },
 ];
 
