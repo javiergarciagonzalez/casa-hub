@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -17,6 +17,13 @@ import {
   MoonStar,
   MoreHorizontal,
   X,
+  CloudSun,
+  Cloud,
+  CloudRain,
+  CloudFog,
+  Snowflake,
+  CloudLightning,
+  CloudDrizzle,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { useWallHub } from "@/context/WallHubContext";
@@ -27,6 +34,7 @@ import {
   KitchenYoutubeButton,
   KitchenYoutubeDrawer,
 } from "@/components/KitchenYoutubeDrawer";
+import type { WeatherForecast, WmoMapping } from "@/lib/weather";
 
 interface NavItem {
   href: string;
@@ -48,7 +56,6 @@ const NAV_ITEMS: NavItem[] = [
 const MOBILE_PRIMARY_HREFS = ["/", "/shopping", "/meals", "/calendar"];
 
 const PAGE_TITLES: Record<string, string> = {
-  "/": "Cocina · Panel de Pared",
   "/shopping": "Lista de la Compra",
   "/recipes": "Recetario",
   "/meals": "Planificador Semanal",
@@ -58,12 +65,38 @@ const PAGE_TITLES: Record<string, string> = {
   "/settings": "Ajustes y Conexiones",
 };
 
+function HeaderWeatherIcon({ name }: { name: WmoMapping["iconName"] }) {
+  const cls = "w-5 h-5 shrink-0";
+  switch (name) {
+    case "Sun":
+      return <Sun className={`${cls} text-amber-500`} />;
+    case "Moon":
+      return <Moon className={`${cls} text-indigo-300`} />;
+    case "Cloud":
+      return <Cloud className={`${cls} text-slate-400`} />;
+    case "CloudFog":
+      return <CloudFog className={`${cls} text-slate-400`} />;
+    case "CloudRain":
+      return <CloudRain className={`${cls} text-sky-500`} />;
+    case "CloudDrizzle":
+      return <CloudDrizzle className={`${cls} text-sky-400`} />;
+    case "Snowflake":
+      return <Snowflake className={`${cls} text-cyan-400`} />;
+    case "CloudLightning":
+      return <CloudLightning className={`${cls} text-violet-500`} />;
+    default:
+      return <CloudSun className={`${cls} text-amber-400`} />;
+  }
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { theme, toggleTheme, isAmbientMode, setAmbientMode, settings } = useApp();
   const { sseConnected } = useWallHub();
   const [moreOpen, setMoreOpen] = useState(false);
   const [clockText, setClockText] = useState("");
+  const [dateShort, setDateShort] = useState("");
+  const [weather, setWeather] = useState<WeatherForecast | null>(null);
 
   useEffect(() => {
     const idleMins = Number(settings.ambient_idle_minutes || "0");
@@ -96,13 +129,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           minute: "2-digit",
         })
       );
+      setDateShort(
+        now.toLocaleDateString("es-ES", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+        })
+      );
     };
     updateClock();
     const id = window.setInterval(updateClock, 10_000);
     return () => window.clearInterval(id);
   }, []);
 
-  const currentTitle = PAGE_TITLES[pathname] ?? "CasaHub";
+  const loadWeather = useCallback(async () => {
+    try {
+      const res = await fetch("/api/weather");
+      if (res.ok) {
+        setWeather((await res.json()) as WeatherForecast);
+      }
+    } catch {
+      // Silent fallback
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadWeather();
+    const id = window.setInterval(() => void loadWeather(), 15 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [loadWeather]);
+
+  const pageTitle = PAGE_TITLES[pathname];
   const mobilePrimary = NAV_ITEMS.filter((item) =>
     MOBILE_PRIMARY_HREFS.includes(item.href)
   );
@@ -147,24 +204,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col lg:pl-[104px] min-w-0">
-        {/* Top Compact Floating Glass Header */}
+        {/* Top Compact Floating Glass Header with Live Clock + Weather */}
         <header className="sticky top-0 lg:top-3 z-20 h-16 lg:mx-5 lg:rounded-2xl liquid-glass border-x-0 border-t-0 lg:border px-4 lg:px-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <h1 className="text-lg lg:text-xl font-bold truncate">{currentTitle}</h1>
-            {clockText && (
-              <span className="num-tabular text-sm font-bold px-2.5 py-1 rounded-xl bg-stone-100 text-stone-700 inline-flex items-center gap-1.5">
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    sseConnected ? "bg-emerald-500" : "bg-stone-400"
-                  }`}
-                  title={sseConnected ? "Sincronizado en vivo con Siri" : "Conectando..."}
-                />
-                {clockText}
+            {/* Live Clock + Date */}
+            <div className="flex items-baseline gap-2 shrink-0">
+              <span
+                className={`w-2 h-2 rounded-full self-center ${
+                  sseConnected ? "bg-emerald-500" : "bg-stone-400"
+                }`}
+                title={sseConnected ? "Sincronizado en vivo con Siri" : "Conectando..."}
+              />
+              <span className="num-tabular text-2xl lg:text-3xl font-extrabold tracking-tight">
+                {clockText || "--:--"}
               </span>
+              {dateShort && (
+                <span className="hidden sm:inline text-xs lg:text-sm font-semibold text-stone-500 capitalize">
+                  {dateShort}
+                </span>
+              )}
+            </div>
+
+            {/* Compact Weather Pill right in Header */}
+            {weather?.current && (
+              <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-stone-100 text-stone-800 dark:text-slate-100 shrink-0">
+                <HeaderWeatherIcon name={weather.current.iconName} />
+                <span className="font-extrabold text-sm lg:text-base num-tabular">
+                  {weather.current.temperature}°C
+                </span>
+                <span className="hidden xl:inline text-xs font-medium text-stone-500">
+                  {weather.current.label} · {weather.locationName}
+                </span>
+              </div>
+            )}
+
+            {/* Subpage Title (not shown on "/") */}
+            {pageTitle && (
+              <h1 className="hidden xl:block text-base font-bold text-stone-500 truncate border-l border-stone-300/60 dark:border-white/15 pl-3">
+                {pageTitle}
+              </h1>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <VoiceCommandButton />
             <KitchenYoutubeButton />
             <ActiveTimersBar />
