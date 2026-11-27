@@ -17,7 +17,9 @@ import type { YoutubeVideoResult } from "@/lib/youtube-search";
 
 const QUICK_TOPICS = [
   { label: "🍳 Recetas rápidas", q: "recetas rapidas faciles españolas" },
-  { label: "👨‍🍳 Karlos Arguiñano", q: "karlos arguinano receta hoy" },
+  { label: "👨‍🍳 Diego Doal", q: "diego doal" },
+  { label: "🍳 Cocina con Coqui", q: "cocina con coqui" },
+  { label: "🔥 Alfredo Vozmediano", q: "alfredo vozmediano" },
   { label: "🍟 Airfryer", q: "recetas freidora de aire faciles" },
   { label: "🍝 Pasta italiana", q: "recetas pasta italiana autentica" },
   { label: "🍰 Postres caseros", q: "postres caseros faciles rapidos" },
@@ -235,7 +237,7 @@ export function KitchenYoutubeDrawer() {
                   type="button"
                   onClick={() => {
                     setSearchInput(topic.q);
-                    void performSearch(topic.q, true);
+                    void performSearch(topic.q, false);
                   }}
                   className="min-h-[44px] px-3.5 rounded-2xl bg-stone-100 dark:bg-[#162647] hover:bg-stone-200 text-sm font-semibold transition-colors"
                 >
