@@ -159,6 +159,28 @@ html.dark .text-slate-600 {
   color: #9bb3cc;
 }
 
+/* Solid high-contrast surfaces for all modals & form controls in Dark Mode */
+html.dark .fixed.inset-0 > .bg-white,
+html.dark .fixed.inset-0 > form,
+html.dark .fixed.inset-0 > div[class*="rounded-"],
+html.dark .bg-white\/90,
+html.dark .bg-white\/95 {
+  background: #0f1b33 !important;
+  color: #f4fbf9 !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: #f4fbf9;
+}
+
+html.dark option {
+  background-color: #0f1b33;
+  color: #f4fbf9;
+}
+
 html.dark .btn-primary {
   background-color: #B6EADA;
   color: #060b19;
