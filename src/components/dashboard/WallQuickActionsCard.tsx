@@ -40,7 +40,7 @@ export function WallQuickActionsCard() {
 
         <button
           type="button"
-          onClick={() => openYoutube({ query: "recetas faciles rapidas" })}
+          onClick={() => openYoutube()}
           className="min-h-[48px] px-4 rounded-xl bg-rose-600 text-white font-bold text-sm flex items-center gap-2 shadow-sm"
         >
           <Youtube className="w-4 h-4" />

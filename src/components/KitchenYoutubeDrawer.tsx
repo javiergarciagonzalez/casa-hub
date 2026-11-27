@@ -86,15 +86,25 @@ export function KitchenYoutubeDrawer() {
     [selectYoutubeVideo]
   );
 
+  const lastHandledKeyRef = React.useRef<string>("");
+
   useEffect(() => {
-    if (!youtube.open) return;
+    if (!youtube.open) {
+      lastHandledKeyRef.current = "";
+      return;
+    }
+    const key = `${youtube.open}::${youtube.query}`;
+    if (lastHandledKeyRef.current === key) return;
+    lastHandledKeyRef.current = key;
+
     if (youtube.query) {
       setSearchInput(youtube.query);
       void performSearch(youtube.query, !youtube.currentVideo);
     } else if (results.length === 0) {
       void performSearch("", false);
     }
-  }, [youtube.open, youtube.query, youtube.currentVideo, performSearch, results.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [youtube.open, youtube.query]);
 
   if (!mounted || !youtube.open) return null;
 
