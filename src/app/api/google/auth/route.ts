@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { buildGoogleAuthUrl } from "@/lib/google-tasks";
+import { getPublicOrigin } from "@/lib/request-origin";
 
 export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const redirectUri = `${url.origin}/api/google/callback`;
+  const origin = getPublicOrigin(req);
+  const redirectUri = `${origin}/api/google/callback`;
   const authUrl = await buildGoogleAuthUrl(redirectUri);
 
   if (!authUrl) {
