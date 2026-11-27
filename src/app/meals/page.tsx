@@ -12,6 +12,7 @@ import {
   Trash2,
   X,
   Search,
+  Utensils,
 } from "lucide-react";
 import type { MealPlanDTO, MealSlot } from "@/lib/repos/meals";
 import type { RecipeDTO } from "@/lib/repos/recipes";
@@ -181,6 +182,21 @@ export default function MealsPage() {
     void loadMeals();
   };
 
+  const handleQuickEatingOut = async (date: string, slot: MealSlot) => {
+    await fetch("/api/meals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        plan_date: date,
+        meal_slot: slot,
+        recipe_id: null,
+        custom_title: "Fuera de casa",
+        servings: 2,
+      }),
+    });
+    void loadMeals();
+  };
+
   const filteredRecipes = useMemo(() => {
     if (!recipeSearch.trim()) return recipes;
     const q = recipeSearch.toLowerCase().trim();
@@ -282,30 +298,49 @@ export default function MealsPage() {
                   );
                   const title = meal?.recipe?.title || meal?.custom_title;
 
-                  return (
+                  return title ? (
                     <button
                       key={slot.key}
                       type="button"
                       onClick={() => openSlotModal(day.iso, slot.key, meal)}
-                      className={`w-full min-h-[68px] p-2.5 rounded-2xl border text-left flex flex-col justify-between transition-colors ${
-                        meal
-                          ? "bg-stone-50 dark:bg-[#0a1326] border-stone-200/80"
-                          : "border-dashed border-stone-200/80 hover:bg-stone-50 dark:hover:bg-[#0a1326]/60"
-                      }`}
+                      className="w-full min-h-[72px] p-2.5 rounded-2xl border text-left flex flex-col justify-between transition-colors bg-stone-50 dark:bg-[#0a1326] border-stone-200/80"
                     >
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                         {slot.label}
                       </span>
-                      {title ? (
-                        <span className="text-sm font-semibold line-clamp-2 mt-1">
-                          {title}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-stone-400 inline-flex items-center gap-1 mt-1">
-                          <Plus className="w-3.5 h-3.5" /> Añadir
-                        </span>
-                      )}
+                      <span className="text-sm font-semibold line-clamp-2 mt-1">
+                        {title}
+                      </span>
                     </button>
+                  ) : (
+                    <div
+                      key={slot.key}
+                      className="w-full min-h-[72px] p-2 rounded-2xl border border-dashed border-stone-200/80 flex flex-col justify-between gap-1.5"
+                    >
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 px-1">
+                        {slot.label}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openSlotModal(day.iso, slot.key, meal)}
+                          className="flex-1 min-h-[40px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold flex items-center justify-center gap-1"
+                          title={`Añadir ${slot.label}`}
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Añadir</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleQuickEatingOut(day.iso, slot.key)}
+                          className="min-h-[40px] px-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-center gap-1 shrink-0"
+                          title="Marcar Fuera de casa"
+                        >
+                          <Utensils className="w-3.5 h-3.5" />
+                          <span>Fuera</span>
+                        </button>
+                      </div>
+                    </div>
                   );
                 })}
               </div>

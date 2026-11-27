@@ -94,6 +94,15 @@ export default function SettingsPage() {
     settings.wifi_security || "WPA"
   );
 
+  // Google OAuth (Calendar + Google Tasks)
+  const [googleClientId, setGoogleClientId] = useState(
+    settings.google_client_id || ""
+  );
+  const [googleClientSecret, setGoogleClientSecret] = useState(
+    settings.google_client_secret || ""
+  );
+  const googleConnected = Boolean(settings.google_refresh_token);
+
   // Security PIN
   const [newPin, setNewPin] = useState(settings.settings_pin || "");
   const [toast, setToast] = useState("");
@@ -109,6 +118,8 @@ export default function SettingsPage() {
     setWifiSsid(settings.wifi_ssid || "");
     setWifiPassword(settings.wifi_password || "");
     setWifiSecurity(settings.wifi_security || "WPA");
+    setGoogleClientId(settings.google_client_id || "");
+    setGoogleClientSecret(settings.google_client_secret || "");
     setNewPin(settings.settings_pin || "");
   }, [settings]);
 
@@ -530,6 +541,74 @@ export default function SettingsPage() {
             Añadir feed
           </button>
         </form>
+      </section>
+
+      {/* 3.5 Google Tasks & Calendar Bidireccional (OAuth) */}
+      <section className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-5 lg:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold">
+              Google Tasks & Calendar (Sincronización bidireccional)
+            </h2>
+            <p className="text-xs text-stone-500">
+              Para mostrar tus tareas de Google y que al completarlas en el iPad se
+              actualicen en Google Calendar.
+            </p>
+          </div>
+          <span
+            className={`text-xs font-bold px-3 py-1 rounded-full ${
+              googleConnected
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : "bg-stone-100 text-stone-600"
+            }`}
+          >
+            {googleConnected ? "✓ Conectado a Google" : "No conectado"}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            type="text"
+            value={googleClientId}
+            onChange={(e) => setGoogleClientId(e.target.value)}
+            placeholder="Google OAuth Client ID"
+            className="min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+          />
+          <input
+            type="password"
+            value={googleClientSecret}
+            onChange={(e) => setGoogleClientSecret(e.target.value)}
+            placeholder="Google OAuth Client Secret"
+            className="min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() =>
+              void saveSettingsPatch(
+                {
+                  google_client_id: googleClientId.trim(),
+                  google_client_secret: googleClientSecret.trim(),
+                },
+                "Credenciales Google guardadas"
+              )
+            }
+            className="min-h-[48px] px-5 rounded-xl bg-stone-100 hover:bg-stone-200 font-semibold text-sm"
+          >
+            Guardar credenciales
+          </button>
+
+          {googleClientId.trim() && googleClientSecret.trim() && (
+            <a
+              href="/api/google/auth"
+              className="min-h-[48px] px-5 rounded-xl btn-primary font-semibold text-sm inline-flex items-center"
+            >
+              {googleConnected ? "Reconectar con Google" : "Conectar con Google →"}
+            </a>
+          )}
+        </div>
       </section>
 
       {/* 4. Display & Ambient */}

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   deleteFavoriteProduct,
   listFavoriteProducts,
+  updateFavoriteProductAisle,
   upsertFavoriteProduct,
 } from "@/lib/repos/favorites";
 
@@ -36,6 +37,30 @@ export async function POST(req: Request) {
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Error al guardar habitual" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json();
+    const id = Number(body?.id);
+    const aisle = typeof body?.aisle === "string" ? body.aisle.trim() : "";
+    if (!Number.isFinite(id) || id <= 0 || !aisle) {
+      return NextResponse.json(
+        { error: "ID y categoría son obligatorios" },
+        { status: 400 }
+      );
+    }
+    const updated = updateFavoriteProductAisle(id, aisle);
+    if (!updated) {
+      return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    }
+    return NextResponse.json(updated);
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Error al actualizar categoría" },
       { status: 500 }
     );
   }

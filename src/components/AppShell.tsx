@@ -11,7 +11,6 @@ import {
   Refrigerator,
   CalendarDays,
   CheckSquare,
-  StickyNote,
   Settings,
   Sun,
   Moon,
@@ -43,11 +42,10 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/pantry", label: "Despensa", icon: Refrigerator },
   { href: "/calendar", label: "Agenda", icon: CalendarDays },
   { href: "/chores", label: "Tareas", icon: CheckSquare },
-  { href: "/notes", label: "Notas", icon: StickyNote },
   { href: "/settings", label: "Ajustes", icon: Settings },
 ];
 
-const MOBILE_PRIMARY_HREFS = ["/", "/shopping", "/meals", "/chores"];
+const MOBILE_PRIMARY_HREFS = ["/", "/shopping", "/meals", "/calendar"];
 
 const PAGE_TITLES: Record<string, string> = {
   "/": "Cocina · Panel de Pared",
@@ -56,9 +54,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/meals": "Planificador Semanal",
   "/pantry": "Despensa y Nevera",
   "/calendar": "Agenda Familiar",
-  "/chores": "Tareas y Rutinas",
-  "/notes": "Tablón y Datos de Casa",
-  "/settings": "Ajustes y Oye Siri",
+  "/chores": "Tareas (Google Tasks)",
+  "/settings": "Ajustes y Conexiones",
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {

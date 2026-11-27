@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { CheckCircle2, Circle } from "lucide-react";
 import { WeatherClockCard } from "@/components/WeatherClockCard";
 import { WallQuickActionsCard } from "@/components/dashboard/WallQuickActionsCard";
 import {
@@ -12,10 +14,6 @@ import {
   type TodayMealDTO,
 } from "@/components/dashboard/TodayMealsCard";
 import {
-  TodayChoresCard,
-  type TodayChoreDTO,
-} from "@/components/dashboard/TodayChoresCard";
-import {
   UpcomingEventsCard,
   type UpcomingEventDTO,
 } from "@/components/dashboard/UpcomingEventsCard";
@@ -23,26 +21,22 @@ import {
   ShoppingSummaryCard,
   type ShoppingSummaryDTO,
 } from "@/components/dashboard/ShoppingSummaryCard";
-import {
-  PinnedNotesCard,
-  type PinnedNoteDTO,
-} from "@/components/dashboard/PinnedNotesCard";
-import { useWallHub } from "@/context/WallHubContext";
-import type { QuickVisualBasic } from "@/lib/food-visuals";
+import type { GoogleTaskDTO } from "@/lib/google-tasks";
 
 interface DashboardPayload {
   today: string;
   todayMeals: TodayMealDTO[];
   upcomingEvents: UpcomingEventDTO[];
-  todayChores: TodayChoreDTO[];
+  googleTasks: {
+    connected: boolean;
+    tasks: GoogleTaskDTO[];
+  };
   shopping: ShoppingSummaryDTO;
   expiringSoon: ExpiringItemDTO[];
-  pinnedNotes: PinnedNoteDTO[];
 }
 
 export default function HomePage() {
   const [data, setData] = useState<DashboardPayload | null>(null);
-  const { showWallToast } = useWallHub();
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -76,21 +70,6 @@ export default function HomePage() {
     };
   }, [loadDashboard]);
 
-  const handleToggleChore = async (id: number) => {
-    try {
-      const res = await fetch(`/api/chores/${id}/toggle`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      if (res.ok) {
-        void loadDashboard();
-      }
-    } catch {
-      // Ignore transient errors
-    }
-  };
-
   const handleCheckShoppingItem = async (id: number) => {
     setData((prev) =>
       prev
@@ -111,27 +90,15 @@ export default function HomePage() {
     void loadDashboard();
   };
 
-  const handleQuickAddBasic = async (basic: QuickVisualBasic) => {
-    const res = await fetch("/api/shopping", {
+  const handleToggleGoogleTask = async (task: GoogleTaskDTO) => {
+    await fetch(`/api/google/tasks/${encodeURIComponent(task.id)}/toggle`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: basic.name,
-        quantity: basic.quantity,
-        aisle: basic.aisle,
-      }),
+      body: JSON.stringify({ taskListId: task.taskListId, completed: true }),
     });
-    if (res.ok) {
-      showWallToast({
-        title: `${basic.emoji} Añadido ${basic.name} a la compra`,
-        subtitle: basic.quantity,
-        kind: "voice",
-      });
-      void loadDashboard();
-    }
+    void loadDashboard();
   };
 
-  // Uses lg:grid-cols-12 so iPad Air 4 horizontal (1180x820) displays the panoramic Bento Grid natively!
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 lg:gap-5">
       {data && <ExpiryAlertBanner items={data.expiringSoon} />}
@@ -145,37 +112,71 @@ export default function HomePage() {
         <WallQuickActionsCard />
       </div>
 
-      {/* Middle Row: Interactive Visual Shopping List (7 cols) + Today's Meals with YouTube (5 cols) */}
-      <div className="md:col-span-2 lg:col-span-7">
+      {/* Middle Row: Shopping List (6 cols) + Today's Meals (6 cols) */}
+      <div className="lg:col-span-6">
         <ShoppingSummaryCard
           shopping={data?.shopping ?? { pendingCount: 0, previewItems: [] }}
           onCheckItem={(id) => void handleCheckShoppingItem(id)}
-          onQuickAddBasic={(b) => void handleQuickAddBasic(b)}
         />
       </div>
 
-      <div className="md:col-span-2 lg:col-span-5">
+      <div className="lg:col-span-6">
         <TodayMealsCard meals={data?.todayMeals ?? []} />
       </div>
 
-      {/* Bottom Row: Today's Chores / Neo (4 cols) + Upcoming Events (4 cols) + Pinned Notes (4 cols) */}
-      <div className="lg:col-span-4">
-        <TodayChoresCard
-          chores={data?.todayChores ?? []}
-          onToggle={handleToggleChore}
-        />
-      </div>
-
-      <div className="lg:col-span-4">
+      {/* Bottom Row: Google Calendar Upcoming Events + Google Tasks (if connected) */}
+      <div className={data?.googleTasks?.connected ? "lg:col-span-7" : "lg:col-span-12"}>
         <UpcomingEventsCard
           events={data?.upcomingEvents ?? []}
           today={data?.today ?? ""}
         />
       </div>
 
-      <div className="lg:col-span-4">
-        <PinnedNotesCard notes={data?.pinnedNotes ?? []} />
-      </div>
+      {data?.googleTasks?.connected && (
+        <div className="lg:col-span-5">
+          <section className="rounded-[30px] bg-white border border-stone-200/80 shadow-sm p-5 lg:p-6 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-sky-500" />
+                <h2 className="text-lg font-bold">Google Tasks</h2>
+              </div>
+              <Link
+                href="/chores"
+                className="text-sm font-bold text-stone-600 dark:text-[#B6EADA] min-h-[48px] flex items-center px-2"
+              >
+                Ver todas →
+              </Link>
+            </div>
+
+            {data.googleTasks.tasks.length === 0 ? (
+              <p className="text-sm text-stone-500 py-3">
+                ¡Sin tareas pendientes en Google Tasks!
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {data.googleTasks.tasks.map((task) => (
+                  <button
+                    key={task.id}
+                    type="button"
+                    onClick={() => void handleToggleGoogleTask(task)}
+                    className="w-full min-h-[54px] px-3.5 py-2.5 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 flex items-center gap-3 text-left hover:bg-emerald-500/10"
+                  >
+                    <Circle className="w-5 h-5 text-stone-400 shrink-0" />
+                    <span className="font-semibold text-sm flex-1 truncate">
+                      {task.title}
+                    </span>
+                    {task.due && (
+                      <span className="text-xs text-stone-500 num-tabular shrink-0">
+                        {task.due}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

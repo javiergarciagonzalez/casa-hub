@@ -64,6 +64,25 @@ export function upsertFavoriteProduct(
     .get();
 }
 
+export function updateFavoriteProductAisle(
+  id: number,
+  aisle: string,
+  db: CasaHubDb = getDb()
+): FavoriteProduct | null {
+  const existing = db
+    .select()
+    .from(favoriteProducts)
+    .where(eq(favoriteProducts.id, id))
+    .get();
+  if (!existing) return null;
+  return db
+    .update(favoriteProducts)
+    .set({ aisle: aisle.trim() || "otros" })
+    .where(eq(favoriteProducts.id, id))
+    .returning()
+    .get();
+}
+
 export function deleteFavoriteProduct(id: number, db: CasaHubDb = getDb()): boolean {
   const existing = db
     .select()

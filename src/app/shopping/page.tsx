@@ -5,22 +5,18 @@ import {
   Plus,
   CheckCircle2,
   Circle,
-  Star,
   Trash2,
   ChevronDown,
   ChevronUp,
   ShoppingCart,
-  Sparkles,
+  FolderOpen,
+  AlertCircle,
 } from "lucide-react";
-import { AISLES, AISLE_MAP, guessAisle, type AisleKey } from "@/lib/aisles";
+import { AISLES, guessAisle, type AisleKey } from "@/lib/aisles";
 import { FoodSearchAutocomplete } from "@/components/FoodSearchAutocomplete";
 import { CarrefourImportButton } from "@/components/CarrefourImportModal";
 import { VisualProductThumb } from "@/components/VisualProductThumb";
-import {
-  QUICK_WALL_BASICS,
-  resolveFoodVisual,
-  type QuickVisualBasic,
-} from "@/lib/food-visuals";
+import { resolveFoodVisual } from "@/lib/food-visuals";
 
 interface ShoppingItemDTO {
   id: number;
@@ -33,27 +29,39 @@ interface ShoppingItemDTO {
   notes: string | null;
 }
 
+interface FavoriteProductDTO {
+  id: number;
+  name: string;
+  aisle: string;
+  image_url: string | null;
+  source: string;
+  purchase_count: number;
+}
+
 export default function ShoppingPage() {
   const [items, setItems] = useState<ShoppingItemDTO[]>([]);
-  const [staples, setStaples] = useState<ShoppingItemDTO[]>([]);
+  const [favorites, setFavorites] = useState<FavoriteProductDTO[]>([]);
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [quantity, setQuantity] = useState("1");
   const [aisle, setAisle] = useState<AisleKey>("otros");
   const [manualAisle, setManualAisle] = useState(false);
-  const [showChecked, setShowChecked] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadShopping = useCallback(async () => {
     try {
-      const res = await fetch("/api/shopping", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          items: ShoppingItemDTO[];
-          staples: ShoppingItemDTO[];
-        };
+      const [shopRes, favRes] = await Promise.all([
+        fetch("/api/shopping", { cache: "no-store" }),
+        fetch("/api/favorites", { cache: "no-store" }),
+      ]);
+      if (shopRes.ok) {
+        const data = (await shopRes.json()) as { items: ShoppingItemDTO[] };
         setItems(data.items);
-        setStaples(data.staples);
+      }
+      if (favRes.ok) {
+        setFavorites((await favRes.json()) as FavoriteProductDTO[]);
       }
     } finally {
       setLoading(false);
@@ -99,26 +107,34 @@ export default function ShoppingPage() {
     void loadShopping();
   };
 
-  const handleQuickBasicTap = async (basic: QuickVisualBasic) => {
+  const handleAddFavoriteToList = async (fav: FavoriteProductDTO) => {
     await fetch("/api/shopping", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: basic.name,
-        quantity: basic.quantity,
-        aisle: basic.aisle,
+        name: fav.name,
+        quantity: "1",
+        aisle: fav.aisle,
+        image_url: fav.image_url,
       }),
     });
     void loadShopping();
   };
 
-  const handleReactivateStaple = async (staple: ShoppingItemDTO) => {
-    await fetch(`/api/shopping/${staple.id}`, {
+  const handleRecategorizeFavorite = async (favId: number, newAisle: string) => {
+    setFavorites((prev) =>
+      prev.map((f) => (f.id === favId ? { ...f, aisle: newAisle } : f))
+    );
+    await fetch("/api/favorites", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ is_checked: 0 }),
+      body: JSON.stringify({ id: favId, aisle: newAisle }),
     });
-    void loadShopping();
+  };
+
+  const handleDeleteFavorite = async (favId: number) => {
+    setFavorites((prev) => prev.filter((f) => f.id !== favId));
+    await fetch(`/api/favorites?id=${favId}`, { method: "DELETE" });
   };
 
   const handleToggleChecked = async (item: ShoppingItemDTO) => {
@@ -134,27 +150,9 @@ export default function ShoppingPage() {
     void loadShopping();
   };
 
-  const handleToggleStaple = async (item: ShoppingItemDTO) => {
-    const nextStaple = item.is_staple === 1 ? 0 : 1;
-    setItems((prev) =>
-      prev.map((i) => (i.id === item.id ? { ...i, is_staple: nextStaple } : i))
-    );
-    await fetch(`/api/shopping/${item.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ is_staple: nextStaple }),
-    });
-    void loadShopping();
-  };
-
   const handleDelete = async (id: number) => {
     setItems((prev) => prev.filter((i) => i.id !== id));
     await fetch(`/api/shopping/${id}`, { method: "DELETE" });
-    void loadShopping();
-  };
-
-  const handleClearChecked = async () => {
-    await fetch("/api/shopping/clear-checked", { method: "POST" });
     void loadShopping();
   };
 
@@ -162,14 +160,9 @@ export default function ShoppingPage() {
     () => items.filter((i) => i.is_checked === 0),
     [items]
   );
-  const checkedItems = useMemo(
+  const completedItems = useMemo(
     () => items.filter((i) => i.is_checked === 1),
     [items]
-  );
-
-  const pendingNameSet = useMemo(
-    () => new Set(pendingItems.map((i) => i.name.toLowerCase().trim())),
-    [pendingItems]
   );
 
   const groupedByAisle = useMemo(() => {
@@ -189,6 +182,39 @@ export default function ShoppingPage() {
     }
     return groups;
   }, [pendingItems]);
+
+  const favoriteCategories = useMemo(() => {
+    const knownKeys = new Set(AISLES.map((a) => a.key));
+    const groups: Array<{
+      key: AisleKey;
+      label: string;
+      emoji: string;
+      items: FavoriteProductDTO[];
+    }> = [];
+
+    for (const def of AISLES) {
+      const catItems = favorites.filter((f) =>
+        def.key === "otros"
+          ? f.aisle === "otros" || !knownKeys.has(f.aisle as AisleKey)
+          : f.aisle === def.key
+      );
+      if (catItems.length > 0) {
+        const visual = resolveFoodVisual("", def.key);
+        groups.push({
+          key: def.key,
+          label: def.key === "otros" ? "Sin categorizar / Otros" : def.label,
+          emoji: visual.emoji,
+          items: catItems,
+        });
+      }
+    }
+    return groups;
+  }, [favorites]);
+
+  const uncategorizedCount = useMemo(
+    () => favorites.filter((f) => f.aisle === "otros").length,
+    [favorites]
+  );
 
   return (
     <div className="space-y-5">
@@ -244,62 +270,126 @@ export default function ShoppingPage() {
             <Plus className="w-5 h-5" />
             <span>Añadir</span>
           </button>
-          <CarrefourImportButton onAddedToShopping={() => void loadShopping()} />
+          <CarrefourImportButton onImportedFavorites={() => void loadShopping()} />
         </div>
       </form>
 
-      {/* Visual Wall Grid: Básicos & Habituales en 1 Toque */}
-      <section className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-4 lg:p-5 space-y-3">
-        <div className="flex items-center justify-between px-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-stone-500">
-            Añadir en 1 toque · Básicos e Imprescindibles
-          </p>
-          <span className="text-xs text-stone-400">Toca cualquier icono</span>
-        </div>
-
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-2">
-          {QUICK_WALL_BASICS.map((basic) => {
-            const alreadyInList = pendingNameSet.has(basic.name.toLowerCase());
-            return (
+      {/* Carrefour & Saved Products Organized by Expandable Categories */}
+      {favoriteCategories.length > 0 && (
+        <section className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-4 lg:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2">
+              <FolderOpen className="w-4 h-4 text-sky-500" />
+              <h2 className="text-sm font-bold uppercase tracking-wider text-stone-500">
+                Catálogo Carrefour por Categorías ({favorites.length})
+              </h2>
+            </div>
+            {uncategorizedCount > 0 && (
               <button
-                key={basic.name}
                 type="button"
-                disabled={alreadyInList}
-                onClick={() => void handleQuickBasicTap(basic)}
-                className={`min-h-[76px] rounded-2xl border p-2 flex flex-col items-center justify-center gap-1 text-center transition-all ${
-                  alreadyInList
-                    ? "bg-emerald-500/12 border-emerald-500/30 opacity-60"
-                    : "bg-stone-50 dark:bg-[#0a1326] hover:bg-stone-100 border-stone-200/80 shadow-sm"
-                }`}
+                onClick={() => setExpandedCategory("otros")}
+                className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-200"
               >
-                <span className="text-3xl leading-none">{basic.emoji}</span>
-                <span className="text-xs font-bold leading-tight truncate max-w-full">
-                  {basic.name.split(" ")[0]}
-                </span>
+                <AlertCircle className="w-3.5 h-3.5" />
+                {uncategorizedCount} sin categorizar (toca para asignar)
               </button>
-            );
-          })}
-        </div>
-
-        {staples.length > 0 && (
-          <div className="pt-2 flex flex-wrap gap-2">
-            {staples.map((staple) => (
-              <button
-                key={staple.id}
-                type="button"
-                onClick={() => void handleReactivateStaple(staple)}
-                className="min-h-[48px] px-3.5 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 hover:bg-stone-100 text-sm font-bold flex items-center gap-2 transition-colors"
-              >
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400 shrink-0" />
-                <span>{staple.name}</span>
-                <Plus className="w-4 h-4 text-emerald-500" />
-              </button>
-            ))}
+            )}
           </div>
-        )}
-      </section>
 
-      {/* Pending List grouped by aisle with XXL Visual Product Tiles */}
+          <div className="flex flex-wrap gap-2">
+            {favoriteCategories.map((cat) => {
+              const isOpen = expandedCategory === cat.key;
+              return (
+                <button
+                  key={cat.key}
+                  type="button"
+                  onClick={() => setExpandedCategory(isOpen ? null : cat.key)}
+                  className={`min-h-[52px] px-4 rounded-2xl border text-sm font-bold flex items-center gap-2 transition-all ${
+                    isOpen
+                      ? "bg-stone-900 text-white border-stone-900 dark:bg-[#B6EADA] dark:text-[#060b19]"
+                      : "bg-stone-50 dark:bg-[#0a1326] border-stone-200/80 hover:bg-stone-100"
+                  }`}
+                >
+                  <span className="text-xl leading-none">{cat.emoji}</span>
+                  <span>{cat.label}</span>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-black/10 dark:bg-white/15 num-tabular">
+                    {cat.items.length}
+                  </span>
+                  {isOpen ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Expanded Category Grid: Full Product Name + Photo + 1-Tap Add + Recategorize */}
+          {expandedCategory && (
+            <div className="pt-3 border-t border-stone-200/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {(
+                favoriteCategories.find((c) => c.key === expandedCategory)?.items ?? []
+              ).map((fav) => (
+                <div
+                  key={fav.id}
+                  className="rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 p-3 flex flex-col justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <VisualProductThumb
+                      name={fav.name}
+                      aisle={fav.aisle}
+                      imageUrl={fav.image_url}
+                      size="md"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-sm lg:text-base leading-snug whitespace-normal break-words">
+                        {fav.name}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleAddFavoriteToList(fav)}
+                      className="min-h-[48px] min-w-[48px] rounded-xl btn-primary flex items-center justify-center shrink-0"
+                      aria-label={`Añadir ${fav.name}`}
+                      title="Añadir a la lista"
+                    >
+                      <Plus className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-2 border-t border-stone-200/60 dark:border-white/10">
+                    <select
+                      value={fav.aisle}
+                      onChange={(e) =>
+                        void handleRecategorizeFavorite(fav.id, e.target.value)
+                      }
+                      className="flex-1 min-h-[40px] px-2.5 rounded-xl bg-white dark:bg-[#162647] border border-stone-200/80 text-xs font-semibold"
+                      aria-label={`Categoría de ${fav.name}`}
+                    >
+                      {AISLES.map((a) => (
+                        <option key={a.key} value={a.key}>
+                          {a.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteFavorite(fav.id)}
+                      className="min-h-[40px] min-w-[40px] rounded-xl text-stone-400 hover:text-rose-600 flex items-center justify-center"
+                      aria-label={`Eliminar ${fav.name} del catálogo`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Pending List grouped by aisle */}
       {loading ? (
         <div className="rounded-3xl bg-white border border-stone-200/80 p-8 text-center text-stone-500">
           Cargando lista de la compra...
@@ -309,7 +399,7 @@ export default function ShoppingPage() {
           <ShoppingCart className="w-12 h-12 mx-auto text-stone-400" />
           <p className="text-xl font-bold">Lista de la compra vacía</p>
           <p className="text-sm text-stone-500">
-            Toca un icono de básicos arriba o di “Oye Siri, apunta…”.
+            Busca arriba, despliega una categoría de Carrefour o di “Oye Siri, apunta…”.
           </p>
         </div>
       ) : (
@@ -340,7 +430,7 @@ export default function ShoppingPage() {
                       <button
                         type="button"
                         onClick={() => void handleToggleChecked(item)}
-                        className="flex-1 min-h-[74px] px-3 py-2 flex items-center gap-3.5 text-left"
+                        className="flex-1 min-h-[72px] px-3 py-2 flex items-center gap-3.5 text-left"
                       >
                         <Circle className="w-7 h-7 text-stone-400 shrink-0" />
                         <VisualProductThumb
@@ -350,29 +440,13 @@ export default function ShoppingPage() {
                           size="md"
                         />
                         <div className="flex-1 min-w-0">
-                          <span className="font-bold text-lg block truncate">
+                          <span className="font-bold text-base lg:text-lg block whitespace-normal break-words">
                             {item.name}
                           </span>
                           <span className="text-xs font-semibold text-stone-500 num-tabular">
                             Cantidad: {item.quantity}
                           </span>
                         </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleStaple(item)}
-                        className="min-h-[48px] min-w-[48px] rounded-xl flex items-center justify-center text-stone-400 hover:text-amber-500"
-                        aria-label="Marcar como habitual"
-                        title="Marcar como habitual"
-                      >
-                        <Star
-                          className={`w-5 h-5 ${
-                            item.is_staple === 1
-                              ? "fill-amber-400 text-amber-400"
-                              : ""
-                          }`}
-                        />
                       </button>
 
                       <button
@@ -392,51 +466,47 @@ export default function ShoppingPage() {
         </div>
       )}
 
-      {/* Checked / In Cart Section */}
-      {checkedItems.length > 0 && (
+      {/* Collapsed "Completados" Section (expand to view & uncheck) */}
+      {completedItems.length > 0 && (
         <section className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-4 lg:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setShowChecked((v) => !v)}
-              className="min-h-[48px] px-2 flex items-center gap-2 font-bold text-base"
-            >
-              {showChecked ? (
-                <ChevronUp className="w-5 h-5" />
-              ) : (
-                <ChevronDown className="w-5 h-5" />
-              )}
-              <span>En el carrito / Comprados ({checkedItems.length})</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => setShowCompleted((v) => !v)}
+            className="w-full min-h-[48px] px-2 flex items-center justify-between font-bold text-base"
+          >
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+              <span>Completados ({completedItems.length})</span>
+            </span>
+            {showCompleted ? (
+              <ChevronUp className="w-5 h-5 text-stone-500" />
+            ) : (
+              <ChevronDown className="w-5 h-5 text-stone-500" />
+            )}
+          </button>
 
-            <button
-              type="button"
-              onClick={() => void handleClearChecked()}
-              className="min-h-[48px] px-4 rounded-xl bg-stone-100 hover:bg-stone-200 text-sm font-bold flex items-center gap-2"
-            >
-              <Sparkles className="w-4 h-4" />
-              Limpiar comprados
-            </button>
-          </div>
-
-          {showChecked && (
-            <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
-              {checkedItems.map((item) => (
+          {showCompleted && (
+            <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {completedItems.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center gap-2 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 pr-2 opacity-75"
+                  className="flex items-center gap-2 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 pr-2 opacity-80"
                 >
                   <button
                     type="button"
                     onClick={() => void handleToggleChecked(item)}
-                    className="flex-1 min-h-[56px] px-3.5 py-2 flex items-center gap-3 text-left"
+                    className="flex-1 min-h-[60px] px-3.5 py-2 flex items-center gap-3 text-left"
+                    title="Toca para descompletar y volver a la lista"
                   >
                     <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0" />
-                    <span className="font-semibold text-base line-through flex-1 truncate">
+                    <VisualProductThumb
+                      name={item.name}
+                      aisle={item.aisle}
+                      imageUrl={item.image_url}
+                      size="sm"
+                    />
+                    <span className="font-semibold text-base line-through flex-1 whitespace-normal break-words">
                       {item.name}
-                    </span>
-                    <span className="text-xs text-stone-500 shrink-0">
-                      {AISLE_MAP[item.aisle as AisleKey]?.label ?? item.aisle}
                     </span>
                   </button>
                   <button

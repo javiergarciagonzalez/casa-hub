@@ -2,9 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
-import { ShoppingCart, Plus, Check } from "lucide-react";
+import { ShoppingCart, Check } from "lucide-react";
 import { VisualProductThumb } from "@/components/VisualProductThumb";
-import { QUICK_WALL_BASICS, type QuickVisualBasic } from "@/lib/food-visuals";
 
 export interface ShoppingSummaryDTO {
   pendingCount: number;
@@ -20,21 +19,12 @@ export interface ShoppingSummaryDTO {
 interface ShoppingSummaryCardProps {
   shopping: ShoppingSummaryDTO;
   onCheckItem?: (id: number) => void;
-  onQuickAddBasic?: (basic: QuickVisualBasic) => void;
 }
 
 export function ShoppingSummaryCard({
   shopping,
   onCheckItem,
-  onQuickAddBasic,
 }: ShoppingSummaryCardProps) {
-  const pendingNames = new Set(
-    shopping.previewItems.map((i) => i.name.toLowerCase().trim())
-  );
-  const suggestedBasics = QUICK_WALL_BASICS.filter(
-    (b) => !pendingNames.has(b.name.toLowerCase())
-  ).slice(0, 6);
-
   return (
     <section className="rounded-[30px] bg-white border border-stone-200/80 shadow-sm p-5 lg:p-6 flex flex-col justify-between gap-4">
       <div className="flex items-center justify-between">
@@ -54,10 +44,10 @@ export function ShoppingSummaryCard({
       </div>
 
       {shopping.previewItems.length === 0 ? (
-        <div className="rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 p-4 text-center">
-          <p className="font-bold text-base">¡Lista al día!</p>
-          <p className="text-xs text-stone-500 mt-0.5">
-            Toca un básico abajo o di “Oye Siri, apunta…”
+        <div className="rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 p-5 text-center">
+          <p className="font-bold text-base">Lista vacía</p>
+          <p className="text-xs text-stone-500 mt-1">
+            Añade productos en Compra o di “Oye Siri, apunta…”
           </p>
         </div>
       ) : (
@@ -68,7 +58,7 @@ export function ShoppingSummaryCard({
               type="button"
               onClick={() => onCheckItem?.(item.id)}
               className="group min-h-[68px] rounded-2xl bg-stone-50 dark:bg-[#0a1326] hover:bg-emerald-500/10 border border-stone-200/80 p-2.5 flex items-center gap-3 text-left transition-all"
-              title="Toca para marcar como comprado"
+              title="Toca para marcar como completado"
             >
               <VisualProductThumb
                 name={item.name}
@@ -77,7 +67,7 @@ export function ShoppingSummaryCard({
                 size="sm"
               />
               <div className="flex-1 min-w-0">
-                <p className="font-bold text-sm lg:text-base leading-tight truncate">
+                <p className="font-bold text-sm lg:text-base leading-tight">
                   {item.name}
                 </p>
                 <span className="text-xs font-semibold text-stone-500 num-tabular">
@@ -89,31 +79,6 @@ export function ShoppingSummaryCard({
               </span>
             </button>
           ))}
-        </div>
-      )}
-
-      {/* 1-Tap Visual Quick Add Strip */}
-      {onQuickAddBasic && suggestedBasics.length > 0 && (
-        <div className="pt-2 border-t border-stone-200/80">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-2">
-            Añadir rápido en 1 toque
-          </p>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-            {suggestedBasics.map((basic) => (
-              <button
-                key={basic.name}
-                type="button"
-                onClick={() => onQuickAddBasic(basic)}
-                className="min-h-[64px] rounded-2xl bg-stone-50 dark:bg-[#0a1326] hover:bg-stone-100 border border-stone-200/80 p-1.5 flex flex-col items-center justify-center gap-1 text-center"
-              >
-                <span className="text-2xl leading-none">{basic.emoji}</span>
-                <span className="text-[11px] font-bold leading-tight truncate max-w-full inline-flex items-center gap-0.5">
-                  <Plus className="w-3 h-3 text-emerald-500 shrink-0" />
-                  {basic.name.split(" ")[0]}
-                </span>
-              </button>
-            ))}
-          </div>
         </div>
       )}
     </section>

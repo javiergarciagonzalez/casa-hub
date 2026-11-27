@@ -1,18 +1,10 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import {
-  calendarEvents,
-  chores,
-  mealPlans,
-  members,
-  notes,
-  pantryItems,
-  recipes,
-  shoppingItems,
-} from "@/db/schema";
+import { mealPlans, pantryItems, recipes, shoppingItems } from "@/db/schema";
 import { getDaysDifference, getTodayIsoDate } from "@/lib/formatters";
-import { asc } from "drizzle-orm";
+import { listUnifiedCalendarEvents } from "@/lib/repos/calendar";
+import { listGoogleTasks } from "@/lib/google-tasks";
 
 export async function GET() {
   try {
@@ -48,58 +40,21 @@ export async function GET() {
       servings: m.servings,
     }));
 
-    // 2. Upcoming events (today and tomorrow)
-    const allEvents = db
-      .select({
-        id: calendarEvents.id,
-        title: calendarEvents.title,
-        start_at: calendarEvents.start_at,
-        all_day: calendarEvents.all_day,
-        member_name: members.name,
-        member_color: members.color,
-      })
-      .from(calendarEvents)
-      .leftJoin(members, eq(calendarEvents.member_id, members.id))
-      .orderBy(asc(calendarEvents.start_at))
-      .all();
-
-    const upcomingEvents = allEvents
-      .filter((ev) => {
-        const dayPart = ev.start_at.slice(0, 10);
-        return dayPart >= today && dayPart <= tomorrow;
-      })
-      .slice(0, 6);
-
-    // 3. Today chores
-    const choreRows = db
-      .select({
-        id: chores.id,
-        title: chores.title,
-        category: chores.category,
-        icon: chores.icon,
-        last_completed_at: chores.last_completed_at,
-        assigned_member_name: members.name,
-        assigned_member_color: members.color,
-      })
-      .from(chores)
-      .leftJoin(members, eq(chores.assigned_member_id, members.id))
-      .where(eq(chores.is_active, 1))
-      .orderBy(asc(chores.sort_order), asc(chores.id))
-      .all();
-
-    const todayChores = choreRows.map((c) => ({
-      id: c.id,
-      title: c.title,
-      category: c.category,
-      icon: c.icon,
-      completed_today: Boolean(
-        c.last_completed_at && c.last_completed_at.startsWith(today)
-      ),
-      assigned_member_name: c.assigned_member_name,
-      assigned_member_color: c.assigned_member_color,
+    // 2. Upcoming events (Local + Google Calendar iCal feeds!)
+    const unifiedEvents = await listUnifiedCalendarEvents(today, tomorrow, null, db);
+    const upcomingEvents = unifiedEvents.slice(0, 6).map((ev) => ({
+      id: ev.id,
+      title: ev.title,
+      start_at: ev.start_at,
+      all_day: ev.all_day ? 1 : 0,
+      member_name: ev.member_name || ev.source_name,
+      member_color: ev.color,
     }));
 
-    // 4. Shopping summary (with image_url and up to 8 items for Wall Mode)
+    // 3. Google Tasks (if connected)
+    const googleTasksData = await listGoogleTasks();
+
+    // 4. Shopping summary
     const pendingShopping = db
       .select({
         id: shoppingItems.id,
@@ -132,26 +87,16 @@ export async function GET() {
       .filter((p) => p.days_left <= 3)
       .sort((a, b) => a.days_left - b.days_left);
 
-    // 6. Pinned notes
-    const pinnedNotes = db
-      .select({
-        id: notes.id,
-        title: notes.title,
-        content: notes.content,
-        color: notes.color,
-      })
-      .from(notes)
-      .where(eq(notes.is_pinned, 1))
-      .all();
-
     return NextResponse.json({
       today,
       todayMeals,
       upcomingEvents,
-      todayChores,
+      googleTasks: {
+        connected: googleTasksData.connected,
+        tasks: googleTasksData.tasks.filter((t) => t.status === "needsAction").slice(0, 6),
+      },
       shopping,
       expiringSoon,
-      pinnedNotes,
     });
   } catch (error) {
     return NextResponse.json(
