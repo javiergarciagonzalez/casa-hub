@@ -245,34 +245,34 @@ export default function PantryPage() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => void handleAdjustQty(item, -1)}
-                      className="w-13 h-13 min-w-[52px] min-h-[52px] rounded-2xl bg-stone-100 hover:bg-stone-200 flex items-center justify-center"
+                      className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-stone-100 hover:bg-stone-200 flex items-center justify-center shrink-0"
                       aria-label="Restar"
                     >
-                      <Minus className="w-5 h-5" />
+                      <Minus className="w-4 h-4" />
                     </button>
-                    <span className="min-w-[64px] text-center font-extrabold text-lg num-tabular">
+                    <span className="min-w-[54px] text-center font-extrabold text-base num-tabular">
                       {item.quantity} {item.unit}
                     </span>
                     <button
                       type="button"
                       onClick={() => void handleAdjustQty(item, 1)}
-                      className="w-13 h-13 min-w-[52px] min-h-[52px] rounded-2xl bg-stone-100 hover:bg-stone-200 flex items-center justify-center"
+                      className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-stone-100 hover:bg-stone-200 flex items-center justify-center shrink-0"
                       aria-label="Sumar"
                     >
-                      <Plus className="w-5 h-5" />
+                      <Plus className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => void handleSendToShopping(item)}
-                      className="min-h-[52px] px-3.5 rounded-2xl bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19] font-bold text-xs flex items-center gap-1.5"
+                      className="min-h-[44px] px-3 rounded-xl bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19] font-bold text-xs flex items-center gap-1.5"
                       title="Enviar a la compra"
                     >
                       <ShoppingCart className="w-4 h-4" />
@@ -281,10 +281,10 @@ export default function PantryPage() {
                     <button
                       type="button"
                       onClick={() => void handleDelete(item.id)}
-                      className="min-h-[52px] min-w-[52px] rounded-2xl bg-stone-100 text-rose-600 flex items-center justify-center"
+                      className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-xl bg-stone-100 text-rose-600 flex items-center justify-center shrink-0"
                       aria-label={`Eliminar ${item.name}`}
                     >
-                      <Trash2 className="w-5 h-5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>

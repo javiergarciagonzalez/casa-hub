@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { getDb, type CasaHubDb } from "@/db";
-import { mealPlans, recipes, type ShoppingItem } from "@/db/schema";
+import { mealPlans, pantryItems, recipes, type ShoppingItem } from "@/db/schema";
 import { addOrReactivateShoppingItem } from "@/lib/repos/shopping";
 import type { RecipeIngredient } from "@/lib/recipe-importer";
 
@@ -184,7 +184,7 @@ export function sendMealsToShopping(
   start: string,
   end: string,
   db: CasaHubDb = getDb()
-): { addedCount: number; items: ShoppingItem[] } {
+): { addedCount: number; skippedFromPantryCount: number; items: ShoppingItem[] } {
   const rows = db
     .select({
       meal_servings: mealPlans.servings,
@@ -236,8 +236,34 @@ export function sendMealsToShopping(
     }
   }
 
+  const normStr = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+
+  const pantryNames = db
+    .select({ name: pantryItems.name, quantity: pantryItems.quantity })
+    .from(pantryItems)
+    .all()
+    .filter((p) => p.quantity > 0)
+    .map((p) => normStr(p.name));
+
+  const isInPantry = (ingName: string) => {
+    const n = normStr(ingName);
+    if (!n) return false;
+    return pantryNames.some((p) => p === n || p.includes(n) || n.includes(p));
+  };
+
   const items: ShoppingItem[] = [];
+  let skippedFromPantryCount = 0;
+
   for (const ing of aggregated.values()) {
+    if (isInPantry(ing.name)) {
+      skippedFromPantryCount++;
+      continue;
+    }
     const qtyStr =
       ing.quantity !== null
         ? `${ing.quantity}${ing.unit ? ` ${ing.unit}` : ""}`
@@ -253,5 +279,5 @@ export function sendMealsToShopping(
     items.push(saved);
   }
 
-  return { addedCount: items.length, items };
+  return { addedCount: items.length, skippedFromPantryCount, items };
 }

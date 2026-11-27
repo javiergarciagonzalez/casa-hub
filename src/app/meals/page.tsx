@@ -131,7 +131,13 @@ export default function MealsPage() {
     });
     if (res.ok) {
       const data = await res.json();
-      showToast(`Se añadieron ${data.addedCount} ingredientes a la lista de la compra`);
+      const skippedMsg =
+        data.skippedFromPantryCount > 0
+          ? ` (${data.skippedFromPantryCount} omitidos porque ya están en tu despensa)`
+          : "";
+      showToast(
+        `Se añadieron ${data.addedCount} ingredientes a la lista de la compra${skippedMsg}`
+      );
     }
   };
 
@@ -315,29 +321,29 @@ export default function MealsPage() {
                   ) : (
                     <div
                       key={slot.key}
-                      className="w-full min-h-[72px] p-2 rounded-2xl border border-dashed border-stone-200/80 flex flex-col justify-between gap-1.5"
+                      className="w-full min-h-[72px] p-2 rounded-2xl border border-dashed border-stone-200/80 flex flex-col justify-between gap-1.5 overflow-hidden"
                     >
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 px-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 px-0.5 truncate">
                         {slot.label}
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="grid grid-cols-2 gap-1 w-full">
                         <button
                           type="button"
                           onClick={() => openSlotModal(day.iso, slot.key, meal)}
-                          className="flex-1 min-h-[40px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold flex items-center justify-center gap-1"
+                          className="min-w-0 min-h-[40px] px-1 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-bold flex items-center justify-center gap-0.5"
                           title={`Añadir ${slot.label}`}
                         >
-                          <Plus className="w-4 h-4" />
-                          <span>Añadir</span>
+                          <Plus className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">Añadir</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleQuickEatingOut(day.iso, slot.key)}
-                          className="min-h-[40px] px-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-center gap-1 shrink-0"
+                          className="min-w-0 min-h-[40px] px-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 text-[11px] font-bold flex items-center justify-center gap-0.5"
                           title="Marcar Fuera de casa"
                         >
-                          <Utensils className="w-3.5 h-3.5" />
-                          <span>Fuera</span>
+                          <Utensils className="w-3 h-3 shrink-0" />
+                          <span className="truncate">Fuera</span>
                         </button>
                       </div>
                     </div>

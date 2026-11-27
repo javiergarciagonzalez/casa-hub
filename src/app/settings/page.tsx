@@ -601,14 +601,33 @@ export default function SettingsPage() {
           </button>
 
           {googleClientId.trim() && googleClientSecret.trim() && (
-            <a
-              href="/api/google/auth"
+            <button
+              type="button"
+              onClick={async () => {
+                await saveSettingsPatch(
+                  {
+                    google_client_id: googleClientId.trim(),
+                    google_client_secret: googleClientSecret.trim(),
+                  },
+                  "Conectando con Google..."
+                );
+                window.location.assign("/api/google/auth");
+              }}
               className="min-h-[48px] px-5 rounded-xl btn-primary font-semibold text-sm inline-flex items-center"
             >
               {googleConnected ? "Reconectar con Google" : "Conectar con Google →"}
-            </a>
+            </button>
           )}
         </div>
+
+        <p className="text-xs text-stone-500">
+          URI de redirección autorizada en Google Cloud Console:{" "}
+          <code className="font-mono font-semibold select-all">
+            {typeof window !== "undefined"
+              ? `${window.location.origin}/api/google/callback`
+              : "https://casa.garciagon.com/api/google/callback"}
+          </code>
+        </p>
       </section>
 
       {/* 4. Display & Ambient */}
