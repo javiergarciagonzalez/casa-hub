@@ -18,6 +18,7 @@ export interface MealPlanDTO {
   recipe: {
     id: number;
     title: string;
+    image_url: string | null;
     prep_minutes: number;
     cook_minutes: number;
     servings: number;
@@ -50,6 +51,7 @@ export function listMealsByRange(
       created_at: mealPlans.created_at,
       r_id: recipes.id,
       r_title: recipes.title,
+      r_image: recipes.image_url,
       r_prep: recipes.prep_minutes,
       r_cook: recipes.cook_minutes,
       r_servings: recipes.servings,
@@ -73,6 +75,7 @@ export function listMealsByRange(
       ? {
           id: r.r_id,
           title: r.r_title ?? "",
+          image_url: r.r_image ?? null,
           prep_minutes: r.r_prep ?? 15,
           cook_minutes: r.r_cook ?? 20,
           servings: r.r_servings ?? 2,

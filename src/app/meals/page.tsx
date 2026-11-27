@@ -210,9 +210,9 @@ export default function MealsPage() {
   }, [recipes, recipeSearch]);
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-4 lg:h-[calc(100dvh-6.25rem)]">
       {/* Header Controls */}
-      <div className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="shrink-0 rounded-3xl bg-white border border-stone-200/80 shadow-sm p-3.5 lg:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -269,25 +269,25 @@ export default function MealsPage() {
         </div>
       )}
 
-      {/* Weekly Grid (7 cols on xl/lg, vertical list on small) */}
-      <div className="grid grid-cols-1 lg:grid-cols-7 gap-3">
+      {/* Weekly Grid (7 cols full-height on iPad/Desktop) */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-7 gap-3">
         {weekDays.map((day) => {
           const isToday = day.iso === todayIso;
           return (
             <section
               key={day.iso}
-              className={`rounded-3xl bg-white border p-3.5 flex flex-col gap-3 ${
+              className={`h-full rounded-3xl bg-white border p-3 flex flex-col gap-2.5 min-h-0 ${
                 isToday
                   ? "border-stone-900 dark:border-[#B6EADA] ring-2 ring-stone-900/10 dark:ring-[#B6EADA]/20"
                   : "border-stone-200/80"
               }`}
             >
-              <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
+              <div className="shrink-0 flex items-center justify-between px-1">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-stone-500">
                   {day.dayName}
                 </span>
                 <span
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold num-tabular ${
+                  className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-extrabold num-tabular ${
                     isToday
                       ? "bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19]"
                       : "bg-stone-100 text-stone-700"
@@ -297,7 +297,7 @@ export default function MealsPage() {
                 </span>
               </div>
 
-              <div className="space-y-2">
+              <div className="flex-1 min-h-0 flex flex-col gap-2">
                 {SLOTS.map((slot) => {
                   const meal = meals.find(
                     (m) => m.plan_date === day.iso && m.meal_slot === slot.key
@@ -309,28 +309,43 @@ export default function MealsPage() {
                       key={slot.key}
                       type="button"
                       onClick={() => openSlotModal(day.iso, slot.key, meal)}
-                      className="w-full min-h-[72px] p-2.5 rounded-2xl border text-left flex flex-col justify-between transition-colors bg-stone-50 dark:bg-[#0a1326] border-stone-200/80"
+                      className="flex-1 min-h-[96px] w-full p-2.5 rounded-2xl border text-left flex flex-col justify-between gap-1.5 transition-colors bg-stone-50 dark:bg-[#0a1326] border-stone-200/80 hover:bg-stone-100 overflow-hidden"
                     >
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-                        {slot.label}
-                      </span>
-                      <span className="text-sm font-semibold line-clamp-2 mt-1">
+                      <div className="flex items-center justify-between gap-1 w-full">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
+                          {slot.label}
+                        </span>
+                        {meal?.servings ? (
+                          <span className="text-[10px] font-bold text-stone-400 num-tabular">
+                            {meal.servings}r
+                          </span>
+                        ) : null}
+                      </div>
+                      {meal?.recipe?.image_url && (
+                        <img
+                          src={meal.recipe.image_url}
+                          alt={title}
+                          loading="lazy"
+                          className="w-full h-14 object-cover rounded-xl shrink-0"
+                        />
+                      )}
+                      <span className="text-sm font-bold leading-snug line-clamp-3">
                         {title}
                       </span>
                     </button>
                   ) : (
                     <div
                       key={slot.key}
-                      className="w-full min-h-[72px] p-2 rounded-2xl border border-dashed border-stone-200/80 flex flex-col justify-between gap-1.5 overflow-hidden"
+                      className="flex-1 min-h-[96px] w-full p-2.5 rounded-2xl border border-dashed border-stone-200/80 flex flex-col justify-between gap-2 overflow-hidden"
                     >
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 px-0.5 truncate">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500 px-0.5 truncate">
                         {slot.label}
                       </span>
-                      <div className="grid grid-cols-2 gap-1 w-full">
+                      <div className="grid grid-cols-2 gap-1.5 w-full mt-auto">
                         <button
                           type="button"
                           onClick={() => openSlotModal(day.iso, slot.key, meal)}
-                          className="min-w-0 min-h-[40px] px-1 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-bold flex items-center justify-center gap-0.5"
+                          className="min-w-0 min-h-[44px] px-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold flex items-center justify-center gap-1"
                           title={`Añadir ${slot.label}`}
                         >
                           <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -339,10 +354,10 @@ export default function MealsPage() {
                         <button
                           type="button"
                           onClick={() => void handleQuickEatingOut(day.iso, slot.key)}
-                          className="min-w-0 min-h-[40px] px-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 text-[11px] font-bold flex items-center justify-center gap-0.5"
+                          className="min-w-0 min-h-[44px] px-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-center gap-1"
                           title="Marcar Fuera de casa"
                         >
-                          <Utensils className="w-3 h-3 shrink-0" />
+                          <Utensils className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">Fuera</span>
                         </button>
                       </div>
