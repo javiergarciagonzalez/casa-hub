@@ -88,7 +88,7 @@ export function ActiveTimersBar() {
         isDrawerOpen &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex justify-end"
+            className="fixed inset-0 z-[90] bg-black/50 backdrop-blur-sm flex justify-end"
             onClick={() => setDrawerOpen(false)}
           >
           <div
