@@ -27,6 +27,9 @@ export async function GET() {
     const tomorrowDate = new Date(now);
     tomorrowDate.setDate(tomorrowDate.getDate() + 1);
     const tomorrow = getTodayIsoDate(tomorrowDate);
+    const dayAfterDate = new Date(now);
+    dayAfterDate.setDate(dayAfterDate.getDate() + 2);
+    const dayAfterTomorrow = getTodayIsoDate(dayAfterDate);
     const { start: weekStart, end: weekEnd } = getWeekBoundsIso(now);
 
     // 1. Weekly meals (Lunes - Domingo)
@@ -41,9 +44,14 @@ export async function GET() {
         servings: m.servings,
       }));
 
-    // 2. Upcoming events (Local + Google Calendar iCal feeds)
-    const unifiedEvents = await listUnifiedCalendarEvents(today, tomorrow, null, db);
-    const upcomingEvents = unifiedEvents.slice(0, 6).map((ev) => ({
+    // 2. Upcoming events (3 days: today + next 2 days, Local + Google Calendar iCal feeds)
+    const unifiedEvents = await listUnifiedCalendarEvents(
+      today,
+      dayAfterTomorrow,
+      null,
+      db
+    );
+    const upcomingEvents = unifiedEvents.map((ev) => ({
       id: ev.id,
       title: ev.title,
       start_at: ev.start_at,
@@ -102,6 +110,7 @@ export async function GET() {
 
     return NextResponse.json({
       today,
+      threeDayDates: [today, tomorrow, dayAfterTomorrow],
       weekStart,
       weekEnd,
       weekMeals,

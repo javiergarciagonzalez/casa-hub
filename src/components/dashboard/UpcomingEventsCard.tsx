@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 
 export interface UpcomingEventDTO {
-  id: number;
+  id: string | number;
   title: string;
   start_at: string;
   all_day: number;
@@ -13,70 +13,109 @@ export interface UpcomingEventDTO {
   member_color: string | null;
 }
 
-function formatEventTime(startAt: string, allDay: number, today: string): string {
-  const datePart = startAt.slice(0, 10);
-  const dayLabel = datePart === today ? "Hoy" : "Mañana";
-  if (allDay || startAt.length <= 10) {
-    return `${dayLabel} · Todo el día`;
-  }
-  const timePart = startAt.slice(11, 16);
-  return `${dayLabel} · ${timePart}`;
+function getDayLabel(iso: string, index: number): string {
+  if (index === 0) return "Hoy";
+  if (index === 1) return "Mañana";
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  const dt = new Date(y, m - 1, d);
+  return dt.toLocaleDateString("es-ES", {
+    weekday: "short",
+    day: "numeric",
+  });
+}
+
+function getFallbackThreeDays(today: string): string[] {
+  if (!today) return [];
+  const [y, m, d] = today.split("-").map(Number);
+  if (!y || !m || !d) return [];
+  return [0, 1, 2].map((offset) => {
+    const dt = new Date(y, m - 1, d + offset);
+    const yy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, "0");
+    const dd = String(dt.getDate()).padStart(2, "0");
+    return `${yy}-${mm}-${dd}`;
+  });
 }
 
 export function UpcomingEventsCard({
   events,
   today,
+  threeDayDates,
 }: {
   events: UpcomingEventDTO[];
   today: string;
+  threeDayDates?: string[];
 }) {
+  const days =
+    threeDayDates && threeDayDates.length === 3
+      ? threeDayDates
+      : getFallbackThreeDays(today);
+
   return (
-    <section className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-5 lg:p-6 flex flex-col gap-4">
+    <section className="h-full rounded-[30px] bg-white border border-stone-200/80 shadow-sm p-5 lg:p-6 flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <CalendarDays className="w-5 h-5 text-stone-500" />
-          <h2 className="text-lg font-semibold">Próximos Eventos</h2>
+          <CalendarDays className="w-5 h-5 text-sky-500" />
+          <h2 className="text-lg font-bold">Agenda (3 días)</h2>
         </div>
         <Link
           href="/calendar"
-          className="text-sm font-medium text-stone-500 hover:text-stone-900 min-h-[48px] flex items-center px-2"
+          className="text-sm font-bold text-stone-600 dark:text-[#B6EADA] hover:underline min-h-[48px] flex items-center px-2"
         >
-          Agenda →
+          Calendario →
         </Link>
       </div>
 
-      {events.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 p-6 text-center">
-          <p className="text-sm text-stone-500">Sin eventos para hoy ni mañana.</p>
-          <Link
-            href="/calendar"
-            className="mt-3 min-h-[48px] px-4 rounded-xl bg-stone-200/70 text-sm font-semibold flex items-center"
-          >
-            Añadir evento
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {events.map((ev) => (
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1">
+        {days.map((iso, idx) => {
+          const dayEvents = events.filter((ev) => ev.start_at.slice(0, 10) === iso);
+          const isToday = idx === 0;
+
+          return (
             <div
-              key={ev.id}
-              className="flex items-center gap-3 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 px-4 py-3"
+              key={iso}
+              className={`rounded-2xl border p-3 flex flex-col gap-2 ${
+                isToday
+                  ? "bg-sky-500/10 border-sky-500/35"
+                  : "bg-stone-50 dark:bg-[#0a1326] border-stone-200/80"
+              }`}
             >
-              <span
-                className="w-3 h-3 rounded-full shrink-0"
-                style={{ backgroundColor: ev.member_color || "#64748b" }}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-sm truncate">{ev.title}</p>
-                <p className="text-xs text-stone-500 num-tabular">
-                  {formatEventTime(ev.start_at, ev.all_day, today)}
-                  {ev.member_name ? ` · ${ev.member_name}` : ""}
-                </p>
+              <div className="flex items-center justify-between border-b border-stone-200/60 dark:border-white/10 pb-1.5">
+                <span className="text-xs font-extrabold uppercase tracking-wider capitalize">
+                  {getDayLabel(iso, idx)}
+                </span>
+                <span className="text-[11px] font-bold text-stone-500 num-tabular">
+                  {dayEvents.length}
+                </span>
               </div>
+
+              {dayEvents.length === 0 ? (
+                <p className="text-xs text-stone-400 py-2">Sin eventos</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {dayEvents.slice(0, 5).map((ev) => (
+                    <div
+                      key={String(ev.id)}
+                      className="rounded-xl bg-white/85 dark:bg-[#162647]/80 border-l-4 px-2.5 py-1.5"
+                      style={{ borderLeftColor: ev.member_color || "#3b82f6" }}
+                    >
+                      <p className="text-xs font-bold leading-snug line-clamp-2">
+                        {ev.title}
+                      </p>
+                      <p className="text-[11px] text-stone-500 num-tabular mt-0.5">
+                        {ev.all_day || ev.start_at.length <= 10
+                          ? "Todo el día"
+                          : ev.start_at.slice(11, 16)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          ))}
-        </div>
-      )}
+          );
+        })}
+      </div>
     </section>
   );
 }
