@@ -289,7 +289,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-3 sm:p-4 lg:px-5 lg:py-3 pb-24 lg:pb-3 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-4 lg:px-5 lg:pt-6 lg:pb-3 pb-24 max-w-[1600px] w-full mx-auto">
           {children}
         </main>
       </div>
