@@ -181,6 +181,13 @@ html.dark option {
   color: #f4fbf9;
 }
 
+/* Lock background scroll whenever any modal is open */
+html:has(.fixed.inset-0),
+body:has(.fixed.inset-0) {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
 html.dark .btn-primary {
   background-color: #B6EADA;
   color: #060b19;
