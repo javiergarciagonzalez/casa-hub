@@ -34,6 +34,14 @@ const AISLE_VISUALS: Record<string, FoodVisual> = {
     emoji: "🧃",
     gradient: "from-violet-400/25 to-fuchsia-400/20 border-violet-500/30",
   },
+  snacks: {
+    emoji: "🥨",
+    gradient: "from-amber-400/25 to-yellow-500/20 border-amber-500/30",
+  },
+  dulces: {
+    emoji: "🍫",
+    gradient: "from-pink-400/25 to-rose-400/20 border-pink-500/30",
+  },
   limpieza: {
     emoji: "🧽",
     gradient: "from-teal-400/25 to-cyan-400/20 border-teal-500/30",

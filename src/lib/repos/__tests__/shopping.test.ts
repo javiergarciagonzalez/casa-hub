@@ -14,6 +14,8 @@ describe("Shopping Repository and Aisle Guesser", () => {
     expect(guessAisle("Tomates cherry")).toBe("fruta_verdura");
     expect(guessAisle("Salmón fresco")).toBe("carne_pescado");
     expect(guessAisle("Pienso Neo")).toBe("mascota");
+    expect(guessAisle("Patatas fritas")).toBe("snacks");
+    expect(guessAisle("Chocolate con leche")).toBe("dulces");
     expect(guessAisle("Producto raro")).toBe("otros");
   });
 

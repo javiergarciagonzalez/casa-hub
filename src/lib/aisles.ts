@@ -6,6 +6,8 @@ export type AisleKey =
   | "despensa"
   | "congelados"
   | "bebidas"
+  | "snacks"
+  | "dulces"
   | "limpieza"
   | "mascota"
   | "otros";
@@ -25,9 +27,11 @@ export const AISLES: AisleDefinition[] = [
   { key: "despensa", label: "Despensa", iconName: "Package", order: 5 },
   { key: "congelados", label: "Congelados", iconName: "Snowflake", order: 6 },
   { key: "bebidas", label: "Bebidas", iconName: "CupSoda", order: 7 },
-  { key: "limpieza", label: "Limpieza y Hogar", iconName: "Sparkles", order: 8 },
-  { key: "mascota", label: "Mascota (Neo)", iconName: "PawPrint", order: 9 },
-  { key: "otros", label: "Otros", iconName: "ShoppingBag", order: 10 },
+  { key: "snacks", label: "Snacks", iconName: "Popcorn", order: 8 },
+  { key: "dulces", label: "Dulces", iconName: "Candy", order: 9 },
+  { key: "limpieza", label: "Limpieza y Hogar", iconName: "Sparkles", order: 10 },
+  { key: "mascota", label: "Mascota (Neo)", iconName: "PawPrint", order: 11 },
+  { key: "otros", label: "Otros", iconName: "ShoppingBag", order: 12 },
 ];
 
 export const AISLE_MAP: Record<AisleKey, AisleDefinition> = AISLES.reduce(
@@ -42,6 +46,54 @@ const KEYWORD_RULES: Array<{ aisle: AisleKey; words: string[] }> = [
   {
     aisle: "mascota",
     words: ["neo", "pienso", "perro", "mascota", "snack perro", "arena"],
+  },
+  {
+    aisle: "snacks",
+    words: [
+      "snack",
+      "patatas fritas",
+      "chips",
+      "doritos",
+      "nachos",
+      "palomitas",
+      "frutos secos",
+      "almendra",
+      "nuez",
+      "nueces",
+      "cacahuete",
+      "pistacho",
+      "anacardo",
+      "aceituna",
+      "gusanito",
+      "picos",
+      "regañá",
+    ],
+  },
+  {
+    aisle: "dulces",
+    words: [
+      "chocolate",
+      "cacao",
+      "bombon",
+      "bombón",
+      "caramelo",
+      "chuche",
+      "gominola",
+      "golosina",
+      "galleta",
+      "cookie",
+      "bizcocho",
+      "magdalena",
+      "tarta",
+      "pastel",
+      "donut",
+      "nocilla",
+      "nutella",
+      "mermelada",
+      "miel",
+      "turron",
+      "turrón",
+    ],
   },
   {
     aisle: "lacteos",
@@ -94,7 +146,7 @@ const KEYWORD_RULES: Array<{ aisle: AisleKey; words: string[] }> = [
   },
   {
     aisle: "panaderia",
-    words: ["pan", "barra", "baguette", "croissant", "bollo", "tostada", "galleta"],
+    words: ["pan", "barra", "baguette", "croissant", "bollo", "tostada"],
   },
   {
     aisle: "congelados",
