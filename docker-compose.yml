@@ -16,6 +16,8 @@ services:
       - TZ=Europe/Madrid
       - OLLAMA_URL=http://ollama:11434
       - OLLAMA_MODEL=qwen2.5:3b
+      - AGY_VISION_URL=${AGY_VISION_URL:-http://172.25.0.1:3085}
+      - AGY_VISION_API_KEY=${AGY_VISION_API_KEY:-}
     volumes:
       - ${CASAHUB_DATA_PATH:-./data}:/app/data
     healthcheck:

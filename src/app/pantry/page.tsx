@@ -9,10 +9,12 @@ import {
   Refrigerator,
   AlertTriangle,
   X,
+  Camera,
 } from "lucide-react";
 import type { PantryItemDTO } from "@/lib/repos/pantry";
 import { FoodSearchAutocomplete } from "@/components/FoodSearchAutocomplete";
 import { VisualProductThumb } from "@/components/VisualProductThumb";
+import { PantryScanModal } from "@/components/PantryScanModal";
 
 type FilterTab = "all" | "fridge" | "freezer" | "pantry" | "expiring";
 
@@ -49,6 +51,7 @@ export default function PantryPage() {
   const [items, setItems] = useState<PantryItemDTO[]>([]);
   const [tab, setTab] = useState<FilterTab>("all");
   const [modalOpen, setModalOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const [toast, setToast] = useState("");
 
   // Form state
@@ -177,14 +180,24 @@ export default function PantryPage() {
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="min-h-[54px] px-6 rounded-2xl btn-primary font-bold text-sm flex items-center justify-center gap-2 shrink-0"
-        >
-          <Plus className="w-5 h-5" />
-          Añadir producto
-        </button>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setScanOpen(true)}
+            className="min-h-[54px] px-5 rounded-2xl border border-stone-200/80 bg-white dark:bg-[#162647] dark:border-slate-700 font-bold text-sm flex items-center justify-center gap-2"
+          >
+            <Camera className="w-5 h-5" />
+            Escanear foto
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="min-h-[54px] px-6 rounded-2xl btn-primary font-bold text-sm flex items-center justify-center gap-2"
+          >
+            <Plus className="w-5 h-5" />
+            Añadir producto
+          </button>
+        </div>
       </div>
 
       {toast && (
@@ -417,6 +430,17 @@ export default function PantryPage() {
           </form>
         </div>
       )}
+      <PantryScanModal
+        open={scanOpen}
+        onClose={() => setScanOpen(false)}
+        onAdded={(count) => {
+          setScanOpen(false);
+          if (count > 0) {
+            showToast(`${count} producto${count === 1 ? "" : "s"} añadido${count === 1 ? "" : "s"} desde foto`);
+            void loadPantry();
+          }
+        }}
+      />
     </div>
   );
 }

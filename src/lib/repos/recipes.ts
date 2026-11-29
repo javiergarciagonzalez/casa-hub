@@ -117,6 +117,20 @@ export function getRecipeById(id: number, db: CasaHubDb = getDb()): RecipeDTO | 
   return row ? toDto(row) : null;
 }
 
+export function findRecipeBySourceUrl(
+  sourceUrl: string,
+  db: CasaHubDb = getDb()
+): RecipeDTO | null {
+  const clean = sourceUrl.trim().replace(/\/+$/, "");
+  if (!clean) return null;
+  const rows = db.select().from(recipes).all();
+  const found = rows.find((r) => {
+    if (!r.source_url) return false;
+    return r.source_url.trim().replace(/\/+$/, "") === clean;
+  });
+  return found ? toDto(found) : null;
+}
+
 export function createRecipe(
   input: CreateRecipeInput,
   db: CasaHubDb = getDb()

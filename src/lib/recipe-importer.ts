@@ -226,6 +226,87 @@ export function extractRecipeFromHtml(
   return null;
 }
 
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function readMetaContent(html: string, attrName: string, attrValue: string): string {
+  const escaped = attrValue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re1 = new RegExp(
+    `<meta[^>]*${attrName}=["']${escaped}["'][^>]*content=["']([^"']+)["'][^>]*>`,
+    "i"
+  );
+  const re2 = new RegExp(
+    `<meta[^>]*content=["']([^"']+)["'][^>]*${attrName}=["']${escaped}["'][^>]*>`,
+    "i"
+  );
+  const m = html.match(re1) || html.match(re2);
+  return m?.[1] ? decodeHtmlEntities(m[1]) : "";
+}
+
+export function extractOpenGraphFallback(
+  html: string,
+  sourceUrl: string
+): ImportedRecipeDraft | null {
+  const ogTitle = readMetaContent(html, "property", "og:title");
+  const titleTagMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const rawTitle = ogTitle || (titleTagMatch?.[1] ? decodeHtmlEntities(titleTagMatch[1]) : "");
+  const title = rawTitle.replace(/\s*[|\-–—]\s*[^|\-–—]{2,40}$/, "").trim() || rawTitle.trim();
+
+  if (!title) return null;
+
+  const description =
+    readMetaContent(html, "property", "og:description") ||
+    readMetaContent(html, "name", "description") ||
+    "";
+  const image_url = readMetaContent(html, "property", "og:image") || "";
+
+  return {
+    title,
+    description,
+    image_url,
+    source_url: sourceUrl,
+    prep_minutes: 15,
+    cook_minutes: 20,
+    servings: 2,
+    tags: ["importada"],
+    ingredients: [],
+    steps: [
+      {
+        text: `Receta guardada desde enlace externo. Consulta la receta original en: ${sourceUrl}`,
+      },
+    ],
+  };
+}
+
+export function extractVisibleTextForLlm(html: string, maxChars = 6000): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
+    .replace(/<\/(p|div|li|h1|h2|h3|h4|br|tr)>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{2,}/g, "\n")
+    .trim()
+    .slice(0, maxChars);
+}
+
+export function extractFirstUrlFromText(text: string): string | null {
+  const match = text.match(/https?:\/\/[^\s<>"')]+/i);
+  if (!match) return null;
+  return match[0].replace(/[.,;!?]+$/, "");
+}
+
 export function isSafePublicHttpUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);

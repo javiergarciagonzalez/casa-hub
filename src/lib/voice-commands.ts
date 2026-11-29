@@ -20,6 +20,8 @@ import { searchFoodProducts } from "@/lib/food-search";
 import { searchYoutubeVideos, type YoutubeVideoResult } from "@/lib/youtube-search";
 import { getTodayIsoDate } from "@/lib/formatters";
 import { emitWallEvent } from "@/lib/wall-events";
+import { extractFirstUrlFromText, isSafePublicHttpUrl } from "@/lib/recipe-importer";
+import { importAndSaveRecipeFromUrl } from "@/lib/recipe-url-service";
 
 export type VoiceIntent =
   | "pantry_add"
@@ -34,6 +36,7 @@ export type VoiceIntent =
   | "weather_query"
   | "meals_query"
   | "screen_navigate"
+  | "recipe_import"
   | "unknown";
 
 export interface ParsedVoiceCommand {
@@ -1160,6 +1163,42 @@ export async function executeVoiceCommandSmart(
   rawText: string,
   db: CasaHubDb = getDb()
 ): Promise<VoiceCommandResult> {
+  // Fast-path URL import: if user shares or sends a recipe link (e.g. via Apple Shortcuts / Siri)
+  const sharedUrl = extractFirstUrlFromText(rawText);
+  if (sharedUrl && isSafePublicHttpUrl(sharedUrl)) {
+    const imported = await importAndSaveRecipeFromUrl(sharedUrl);
+    const dummyParsed: ParsedVoiceCommand = {
+      intent: "recipe_import",
+      itemName: imported.ok ? imported.recipe.title : sharedUrl,
+      quantity: null,
+      unit: "",
+      location: "pantry",
+      consumeAll: false,
+      rawText,
+    };
+    if (imported.ok) {
+      const msg = imported.alreadyExisted
+        ? `La receta "${imported.recipe.title}" ya estaba en tu recetario.`
+        : `Receta "${imported.recipe.title}" añadida al recetario.`;
+      return makeResult(
+        true,
+        "recipe_import",
+        msg,
+        dummyParsed,
+        { recipe: imported.recipe, alreadyExisted: imported.alreadyExisted },
+        "rules"
+      );
+    }
+    return makeResult(
+      false,
+      "recipe_import",
+      `No pude importar la receta desde ese enlace: ${imported.error}`,
+      dummyParsed,
+      undefined,
+      "rules"
+    );
+  }
+
   // Fast-path deterministic intents (timers, youtube, navigation, weather, meals) for instant <150ms Siri response!
   const ruleParsed = parseVoiceCommand(rawText);
   if (

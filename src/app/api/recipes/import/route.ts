@@ -1,77 +1,91 @@
 import { NextResponse } from "next/server";
-import { extractRecipeFromHtml, isSafePublicHttpUrl } from "@/lib/recipe-importer";
-import { getMealieConfig, importUrlViaMealie } from "@/lib/mealie";
+import {
+  importAndSaveRecipeFromUrl,
+  importRecipeDraftFromUrl,
+} from "@/lib/recipe-url-service";
 
-export async function POST(req: Request) {
+export async function GET(req: Request) {
   try {
-    const body = await req.json();
-    const url = typeof body?.url === "string" ? body.url.trim() : "";
-    if (!url || !isSafePublicHttpUrl(url)) {
+    const { searchParams } = new URL(req.url);
+    const url = (searchParams.get("url") || "").trim();
+    const save = searchParams.get("save") !== "0";
+
+    if (!url) {
       return NextResponse.json(
-        { error: "URL inválida. Debe empezar por http:// o https:// pública." },
+        { error: "Falta el parámetro ?url=..." },
         { status: 400 }
       );
     }
 
-    // Use Mealie's recipe-scrapers silently in the background when configured
-    const mealieCfg = await getMealieConfig();
-    if (mealieCfg) {
-      const viaMealie = await importUrlViaMealie(url);
-      if (viaMealie.ok && viaMealie.recipe) {
-        return NextResponse.json({
-          title: viaMealie.recipe.name,
-          description: viaMealie.recipe.description,
-          image_url: viaMealie.recipe.image_url,
-          source_url: viaMealie.recipe.org_url || url,
-          prep_minutes: viaMealie.recipe.prep_minutes,
-          cook_minutes: viaMealie.recipe.cook_minutes,
-          servings: viaMealie.recipe.servings,
-          tags: viaMealie.recipe.tags,
-          ingredients: viaMealie.recipe.ingredients,
-          steps: viaMealie.recipe.steps,
-        });
+    if (save) {
+      const result = await importAndSaveRecipeFromUrl(url);
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: result.status });
       }
-    }
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
-
-    try {
-      const res = await fetch(url, {
-        signal: controller.signal,
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (compatible; CasaHubBot/1.0; +http://localhost)",
-          Accept: "text/html,application/xhtml+xml",
+      return NextResponse.json(
+        {
+          ok: true,
+          saved: result.recipe,
+          recipe: result.recipe,
+          alreadyExisted: result.alreadyExisted,
+          source: result.source,
         },
-      });
-      if (!res.ok) {
-        return NextResponse.json(
-          { error: `No se pudo descargar la página (HTTP ${res.status})` },
-          { status: 400 }
-        );
-      }
-
-      const html = await res.text();
-      const draft = extractRecipeFromHtml(html, url);
-      if (!draft) {
-        return NextResponse.json(
-          { error: "No se encontraron datos estructurados de receta (JSON-LD) en esa URL." },
-          { status: 404 }
-        );
-      }
-
-      return NextResponse.json(draft);
-    } finally {
-      clearTimeout(timeout);
+        { status: result.alreadyExisted ? 200 : 201 }
+      );
     }
+
+    const draftResult = await importRecipeDraftFromUrl(url);
+    if (!draftResult.ok) {
+      return NextResponse.json(
+        { error: draftResult.error },
+        { status: draftResult.status }
+      );
+    }
+    return NextResponse.json(draftResult.draft);
   } catch (error) {
     return NextResponse.json(
       {
         error:
-          error instanceof Error
-            ? error.message
-            : "Error al importar la receta",
+          error instanceof Error ? error.message : "Error al importar la receta",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json()) as Record<string, unknown>;
+    const url = typeof body?.url === "string" ? body.url.trim() : "";
+    const save = Boolean(body?.save);
+
+    if (save) {
+      const result = await importAndSaveRecipeFromUrl(url);
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: result.status });
+      }
+      return NextResponse.json(
+        {
+          ok: true,
+          saved: result.recipe,
+          recipe: result.recipe,
+          alreadyExisted: result.alreadyExisted,
+          source: result.source,
+        },
+        { status: result.alreadyExisted ? 200 : 201 }
+      );
+    }
+
+    const result = await importRecipeDraftFromUrl(url);
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    return NextResponse.json(result.draft);
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error ? error.message : "Error al importar la receta",
       },
       { status: 500 }
     );

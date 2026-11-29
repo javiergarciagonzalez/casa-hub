@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { extractRecipeFromHtml } from "../recipe-importer";
+import {
+  extractFirstUrlFromText,
+  extractOpenGraphFallback,
+  extractRecipeFromHtml,
+} from "../recipe-importer";
 
 describe("Recipe JSON-LD Importer", () => {
   it("extracts recipe from HTML with @graph, ISO duration, and timer minutes", () => {
@@ -48,5 +52,31 @@ describe("Recipe JSON-LD Importer", () => {
     expect(draft?.ingredients[0].quantity).toBe(400);
     expect(draft?.steps[0].timerMinutes).toBe(10);
     expect(draft?.steps[1].timerMinutes).toBe(18);
+  });
+
+  it("falls back to OpenGraph metadata when JSON-LD is absent", () => {
+    const html = `
+      <html>
+        <head>
+          <meta property="og:title" content="Tortilla de patatas fácil - MiBlog" />
+          <meta property="og:description" content="Con cebolla caramelizada." />
+          <meta property="og:image" content="https://ejemplo.com/tortilla.jpg" />
+        </head>
+        <body>Contenido</body>
+      </html>
+    `;
+    const draft = extractOpenGraphFallback(html, "https://ejemplo.com/tortilla");
+    expect(draft).not.toBeNull();
+    expect(draft?.title).toBe("Tortilla de patatas fácil");
+    expect(draft?.description).toBe("Con cebolla caramelizada.");
+    expect(draft?.image_url).toBe("https://ejemplo.com/tortilla.jpg");
+    expect(draft?.source_url).toBe("https://ejemplo.com/tortilla");
+  });
+
+  it("extracts the first URL from shared text", () => {
+    expect(
+      extractFirstUrlFromText("Mira esta receta https://recetas.es/lentejas?utm=1!")
+    ).toBe("https://recetas.es/lentejas?utm=1");
+    expect(extractFirstUrlFromText("hola sin enlace")).toBeNull();
   });
 });

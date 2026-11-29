@@ -40,6 +40,10 @@ function RecipesContent() {
   const searchParams = useSearchParams();
   const cookIdParam = searchParams.get("cook");
   const newParam = searchParams.get("new");
+  const sharedUrlParam =
+    searchParams.get("importUrl") ||
+    searchParams.get("url") ||
+    searchParams.get("importText");
 
   const [tab, setTab] = useState<"mine" | "discover">("mine");
   const [recipes, setRecipes] = useState<RecommendedRecipeDTO[]>([]);
@@ -60,6 +64,7 @@ function RecipesContent() {
   const [importUrl, setImportUrl] = useState("");
   const [importError, setImportError] = useState("");
   const [importing, setImporting] = useState(false);
+  const [copiedShortcutEndpoint, setCopiedShortcutEndpoint] = useState(false);
   const [mobileQrSvg, setMobileQrSvg] = useState("");
 
   const [title, setTitle] = useState("");
@@ -146,6 +151,53 @@ function RecipesContent() {
     }
   }, [newParam]);
 
+  useEffect(() => {
+    if (!sharedUrlParam) return;
+    const match = sharedUrlParam.match(/https?:\/\/[^\s<>"')]+/i);
+    if (!match) return;
+    const targetUrl = match[0].replace(/[.,;!?]+$/, "");
+
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", "/recipes");
+    }
+
+    setToastMsg("Importando receta desde enlace...");
+    void (async () => {
+      try {
+        const res = await fetch("/api/recipes/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: targetUrl, save: true }),
+        });
+        const data = (await res.json()) as {
+          recipe?: RecipeDTO;
+          alreadyExisted?: boolean;
+          error?: string;
+        };
+        if (res.ok && data.recipe) {
+          setToastMsg(
+            data.alreadyExisted
+              ? `"${data.recipe.title}" ya estaba en tu recetario.`
+              : `Receta "${data.recipe.title}" añadida al recetario.`
+          );
+          void loadRecipes();
+        } else {
+          setImportUrl(targetUrl);
+          setImportError(data.error || "No se pudo importar automáticamente");
+          setImportOpen(true);
+          setToastMsg("");
+        }
+      } catch {
+        setImportUrl(targetUrl);
+        setImportError("Error de conexión al importar");
+        setImportOpen(true);
+        setToastMsg("");
+      } finally {
+        window.setTimeout(() => setToastMsg(""), 4000);
+      }
+    })();
+  }, [sharedUrlParam, loadRecipes]);
+
   // Generate QR code pointing to /recipes?new=1 so user can scan with iPhone
   useEffect(() => {
     if (!formOpen || typeof window === "undefined") return;
@@ -189,21 +241,35 @@ function RecipesContent() {
     setFormOpen(true);
   };
 
-  const handleImportSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const runUrlImport = async (saveDirectly: boolean) => {
+    if (!importUrl.trim()) return;
     setImportError("");
     setImporting(true);
     try {
       const res = await fetch("/api/recipes/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: importUrl.trim() }),
+        body: JSON.stringify({ url: importUrl.trim(), save: saveDirectly }),
       });
       const data = await res.json();
       if (!res.ok) {
         setImportError(data.error || "No se pudo importar la receta");
         return;
       }
+
+      if (saveDirectly && data.recipe) {
+        setImportOpen(false);
+        setImportUrl("");
+        setToastMsg(
+          data.alreadyExisted
+            ? `"${data.recipe.title}" ya estaba en tu recetario.`
+            : `Receta "${data.recipe.title}" añadida a tu recetario.`
+        );
+        window.setTimeout(() => setToastMsg(""), 3500);
+        void loadRecipes();
+        return;
+      }
+
       const draft = data as ImportedRecipeDraft;
       setTitle(draft.title);
       setImageUrl(draft.image_url || "");
@@ -229,6 +295,11 @@ function RecipesContent() {
     } finally {
       setImporting(false);
     }
+  };
+
+  const handleImportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runUrlImport(true);
   };
 
   const handleCreateRecipe = async (e: React.FormEvent) => {
@@ -703,13 +774,58 @@ function RecipesContent() {
             {importError && (
               <p className="text-sm text-rose-600 font-medium">{importError}</p>
             )}
-            <button
-              type="submit"
-              disabled={importing}
-              className="w-full min-h-[52px] rounded-2xl btn-primary font-semibold"
-            >
-              {importing ? "Extrayendo receta..." : "Extraer receta"}
-            </button>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="submit"
+                disabled={importing}
+                className="flex-1 min-h-[52px] rounded-2xl btn-primary font-semibold"
+              >
+                {importing ? "Importando..." : "Añadir al recetario"}
+              </button>
+              <button
+                type="button"
+                disabled={importing}
+                onClick={() => void runUrlImport(false)}
+                className="min-h-[52px] px-4 rounded-2xl bg-stone-100 dark:bg-[#162647] font-semibold text-sm"
+              >
+                Revisar antes
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 p-3.5 space-y-2 text-xs text-stone-600 dark:text-slate-300">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-bold text-stone-800 dark:text-slate-100">
+                  Enviar desde el móvil (Atajos iOS / Compartir)
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ep =
+                      typeof window !== "undefined"
+                        ? `${window.location.origin}/api/recipes/import`
+                        : "http://192.168.1.100:3070/api/recipes/import";
+                    void navigator.clipboard?.writeText(ep);
+                    setCopiedShortcutEndpoint(true);
+                    window.setTimeout(() => setCopiedShortcutEndpoint(false), 2000);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#162647] border border-stone-200/80 font-semibold text-[11px]"
+                >
+                  {copiedShortcutEndpoint ? "¡Copiado!" : "Copiar endpoint"}
+                </button>
+              </div>
+              <p>
+                Crea un Atajo en iPhone/iPad con <strong>Mostrar en hoja para compartir</strong>{" "}
+                → <strong>Obtener contenido de URL</strong> (<code>POST</code>) a{" "}
+                <code className="break-all font-semibold">
+                  {typeof window !== "undefined"
+                    ? `${window.location.origin}/api/recipes/import`
+                    : "http://192.168.1.100:3070/api/recipes/import"}
+                </code>{" "}
+                con JSON <code>{`{"url": Entrada, "save": true}`}</code> (o envíalo a{" "}
+                <code>/api/siri</code>). En Android/Chrome, instala CasaHub como app y usa{" "}
+                <strong>Compartir</strong>.
+              </p>
+            </div>
           </form>
         </div>
       )}
