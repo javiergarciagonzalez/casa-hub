@@ -18,7 +18,120 @@ export interface GoogleCalendarSyncResult {
   error?: string;
 }
 
+export interface GoogleCalendarEventDTO {
+  id: string;
+  title: string;
+  start_at: string;
+  end_at: string | null;
+  all_day: boolean;
+  location: string | null;
+  notes: string | null;
+  iCalUID?: string;
+}
+
 const DEFAULT_TIMEZONE = "Europe/Madrid";
+
+export function parseGoogleDateTimeToLocal(rawDateTime: string): string {
+  const dt = new Date(rawDateTime);
+  if (Number.isNaN(dt.getTime())) {
+    return rawDateTime.slice(0, 19);
+  }
+  const formatted = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: DEFAULT_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(dt);
+  // sv-SE outputs "YYYY-MM-DD HH:mm:ss" (or "24:00:00" on rare midnight edge cases)
+  return formatted.replace(" ", "T").replace("T24:", "T00:");
+}
+
+export async function listGoogleCalendarEvents(
+  startDate: string,
+  endDate: string
+): Promise<GoogleCalendarEventDTO[]> {
+  const token = await getValidAccessToken();
+  if (!token) return [];
+
+  try {
+    const timeMin = `${addIsoDays(startDate, -1)}T00:00:00Z`;
+    const timeMax = `${addIsoDays(endDate, 1)}T23:59:59Z`;
+
+    const params = new URLSearchParams({
+      singleEvents: "true",
+      orderBy: "startTime",
+      maxResults: "250",
+      timeMin,
+      timeMax,
+    });
+
+    const res = await fetch(
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      }
+    );
+
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as {
+      items?: Array<{
+        id?: string;
+        status?: string;
+        summary?: string;
+        description?: string;
+        location?: string;
+        iCalUID?: string;
+        start?: { date?: string; dateTime?: string };
+        end?: { date?: string; dateTime?: string };
+      }>;
+    };
+
+    const out: GoogleCalendarEventDTO[] = [];
+    for (const item of data.items ?? []) {
+      if (!item.id || item.status === "cancelled") continue;
+
+      const allDay = Boolean(item.start?.date && !item.start?.dateTime);
+      let start_at = "";
+      let end_at: string | null = null;
+
+      if (allDay && item.start?.date) {
+        start_at = item.start.date;
+        if (item.end?.date) {
+          const inclusiveEnd = addIsoDays(item.end.date, -1);
+          end_at = inclusiveEnd > start_at ? inclusiveEnd : null;
+        }
+      } else if (item.start?.dateTime) {
+        start_at = parseGoogleDateTimeToLocal(item.start.dateTime);
+        if (item.end?.dateTime) {
+          end_at = parseGoogleDateTimeToLocal(item.end.dateTime);
+        }
+      } else {
+        continue;
+      }
+
+      out.push({
+        id: item.id,
+        title: item.summary?.trim() || "(Sin título)",
+        start_at,
+        end_at,
+        all_day: allDay,
+        location: item.location?.trim() || null,
+        notes: item.description?.trim() || null,
+        iCalUID: item.iCalUID,
+      });
+    }
+
+    return out;
+  } catch {
+    return [];
+  }
+}
 
 function ensureIsoDateTime(raw: string): string {
   // Expected formats: YYYY-MM-DDTHH:mm or YYYY-MM-DDTHH:mm:ss

@@ -48,7 +48,11 @@ export default function CalendarPage() {
 
   // Create / Edit / View Event Modal
   const [formOpen, setFormOpen] = useState(false);
-  const [editingEventId, setEditingEventId] = useState<number | null>(null);
+  const [editingTarget, setEditingTarget] = useState<
+    | { kind: "local"; id: number }
+    | { kind: "google"; googleEventId: string }
+    | null
+  >(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -135,7 +139,7 @@ export default function CalendarPage() {
 
   const openCreateModal = () => {
     const iso = toIso(anchorDate);
-    setEditingEventId(null);
+    setEditingTarget(null);
     setTitle("");
     setDateStr(iso);
     setEndDateStr(iso);
@@ -149,7 +153,14 @@ export default function CalendarPage() {
   };
 
   const openEditModal = (ev: UnifiedCalendarEvent) => {
-    if (ev.read_only || !ev.numeric_id) return;
+    if (ev.source === "local" && ev.numeric_id) {
+      setEditingTarget({ kind: "local", id: ev.numeric_id });
+    } else if (ev.source === "google" && ev.google_event_id) {
+      setEditingTarget({ kind: "google", googleEventId: ev.google_event_id });
+    } else {
+      return;
+    }
+
     const startDay = ev.start_at.slice(0, 10);
     const endDay = ev.end_at ? ev.end_at.slice(0, 10) : startDay;
     const startTime =
@@ -159,7 +170,6 @@ export default function CalendarPage() {
         ? ev.end_at.slice(11, 16)
         : defaultEndTimeFromStart(startTime);
 
-    setEditingEventId(ev.numeric_id);
     setTitle(ev.title);
     setDateStr(startDay);
     setEndDateStr(endDay >= startDay ? endDay : startDay);
@@ -187,10 +197,15 @@ export default function CalendarPage() {
 
     setSaving(true);
     try {
-      const isEdit = editingEventId !== null;
-      const endpoint = isEdit
-        ? `/api/calendar/events/${editingEventId}`
-        : "/api/calendar/events";
+      const isEdit = editingTarget !== null;
+      const endpoint =
+        editingTarget?.kind === "google"
+          ? `/api/calendar/google-events/${encodeURIComponent(
+              editingTarget.googleEventId
+            )}`
+          : editingTarget?.kind === "local"
+          ? `/api/calendar/events/${editingTarget.id}`
+          : "/api/calendar/events";
       const res = await fetch(endpoint, {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -199,7 +214,9 @@ export default function CalendarPage() {
           start_at,
           end_at,
           all_day: allDay,
-          member_id: memberId ? Number(memberId) : null,
+          ...(editingTarget?.kind !== "google"
+            ? { member_id: memberId ? Number(memberId) : null }
+            : {}),
           location: location.trim() || null,
           notes: notes.trim() || null,
         }),
@@ -219,14 +236,17 @@ export default function CalendarPage() {
             `Guardado en CasaHub, pero no en Google Calendar (${saved.google_sync.error}). Reconecta Google en Ajustes si acabas de cambiar los permisos.`
           );
         } else {
-          setSyncNotice(isEdit ? "Evento actualizado en CasaHub." : null);
+          setSyncNotice(isEdit ? "Evento actualizado." : null);
         }
-        setEditingEventId(null);
+        setEditingTarget(null);
         setTitle("");
         setLocation("");
         setNotes("");
         setFormOpen(false);
         void loadEvents();
+      } else {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        setSyncNotice(err.error || "No se pudo guardar el evento.");
       }
     } finally {
       setSaving(false);
@@ -255,6 +275,22 @@ export default function CalendarPage() {
           setConfirmDelete(false);
           setViewingEvent(null);
           void loadEvents();
+        }
+      } else if (ev.source === "google" && ev.google_event_id) {
+        const res = await fetch(
+          `/api/calendar/google-events/${encodeURIComponent(ev.google_event_id)}`,
+          { method: "DELETE" }
+        );
+        if (res.ok) {
+          setSyncNotice("Evento eliminado de Google Calendar.");
+          setConfirmDelete(false);
+          setViewingEvent(null);
+          void loadEvents();
+        } else {
+          const err = (await res.json().catch(() => ({}))) as { error?: string };
+          setSyncNotice(
+            err.error || "No se pudo eliminar el evento en Google Calendar."
+          );
         }
       } else if (ev.source === "ical" && ev.feed_id && ev.external_uid) {
         const res = await fetch("/api/calendar/ical-events/delete", {
@@ -554,7 +590,7 @@ export default function CalendarPage() {
           className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
           onClick={() => {
             setFormOpen(false);
-            setEditingEventId(null);
+            setEditingTarget(null);
           }}
         >
           <form
@@ -564,13 +600,13 @@ export default function CalendarPage() {
           >
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold">
-                {editingEventId !== null ? "Editar evento" : "Nuevo evento"}
+                {editingTarget !== null ? "Editar evento" : "Nuevo evento"}
               </h3>
               <button
                 type="button"
                 onClick={() => {
                   setFormOpen(false);
-                  setEditingEventId(null);
+                  setEditingTarget(null);
                 }}
                 className="min-h-[48px] min-w-[48px] rounded-xl bg-stone-100 flex items-center justify-center"
                 aria-label="Cerrar formulario"
@@ -661,18 +697,20 @@ export default function CalendarPage() {
               <span className="text-sm font-medium">Todo el día</span>
             </label>
 
-            <select
-              value={memberId}
-              onChange={(e) => setMemberId(e.target.value)}
-              className="w-full min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
-            >
-              <option value="">Toda la casa</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.avatar_emoji} {m.name}
-                </option>
-              ))}
-            </select>
+            {editingTarget?.kind !== "google" && (
+              <select
+                value={memberId}
+                onChange={(e) => setMemberId(e.target.value)}
+                className="w-full min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
+              >
+                <option value="">Toda la casa</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.avatar_emoji} {m.name}
+                  </option>
+                ))}
+              </select>
+            )}
 
             <input
               type="text"
@@ -697,7 +735,7 @@ export default function CalendarPage() {
             >
               {saving
                 ? "Guardando..."
-                : editingEventId !== null
+                : editingTarget !== null
                 ? "Guardar cambios"
                 : "Guardar evento"}
             </button>
@@ -759,6 +797,7 @@ export default function CalendarPage() {
             )}
 
             {(viewingEvent.source === "local" && viewingEvent.numeric_id) ||
+            (viewingEvent.source === "google" && viewingEvent.google_event_id) ||
             (viewingEvent.source === "ical" &&
               viewingEvent.feed_id &&
               viewingEvent.external_uid) ? (
@@ -794,7 +833,8 @@ export default function CalendarPage() {
                       </button>
                     </div>
                   </div>
-                ) : viewingEvent.source === "local" ? (
+                ) : viewingEvent.source === "local" ||
+                  viewingEvent.source === "google" ? (
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"

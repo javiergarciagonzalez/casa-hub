@@ -9,10 +9,12 @@ import {
 } from "@/db/schema";
 import { parseIcsEvents, type ParsedIcsEvent } from "@/lib/ical-parser";
 import { eventOverlapsDateRange } from "@/lib/calendar-utils";
+import { listGoogleCalendarEvents } from "@/lib/google-calendar";
 
 export interface UnifiedCalendarEvent {
   id: string;
   numeric_id?: number;
+  google_event_id?: string;
   feed_id?: number;
   external_uid?: string;
   title: string;
@@ -24,7 +26,7 @@ export interface UnifiedCalendarEvent {
   color: string;
   location: string | null;
   notes: string | null;
-  source: "local" | "ical";
+  source: "local" | "ical" | "google";
   source_name: string;
   read_only: boolean;
 }
@@ -171,6 +173,48 @@ export async function listUnifiedCalendarEvents(
       .map((r) => r.google_event_id)
       .filter((id): id is string => Boolean(id))
   );
+
+  // Google Calendar API events (full read/write when Google OAuth is connected)
+  if (!memberId) {
+    const googleEvents = await listGoogleCalendarEvents(startDate, endDate);
+    for (const gev of googleEvents) {
+      if (gev.iCalUID) syncedGoogleIds.add(gev.iCalUID);
+      if (syncedGoogleIds.has(gev.id)) continue;
+      syncedGoogleIds.add(gev.id);
+
+      if (
+        !eventOverlapsDateRange(
+          {
+            start_at: gev.start_at,
+            end_at: gev.end_at,
+            all_day: gev.all_day,
+            source: "google",
+          },
+          startDate,
+          endDate
+        )
+      ) {
+        continue;
+      }
+
+      unified.push({
+        id: `google-${gev.id}`,
+        google_event_id: gev.id,
+        title: gev.title,
+        start_at: gev.start_at,
+        end_at: gev.end_at,
+        all_day: gev.all_day,
+        member_id: null,
+        member_name: null,
+        color: "#0284c7",
+        location: gev.location,
+        notes: gev.notes,
+        source: "google",
+        source_name: "Google Calendar",
+        read_only: false,
+      });
+    }
+  }
 
   // External iCal feeds
   const enabledFeeds = db

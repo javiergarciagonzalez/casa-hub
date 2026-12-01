@@ -3,12 +3,15 @@
 import React from "react";
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
+import { eventOccursOnDate, formatEventDayTimeLabel } from "@/lib/calendar-utils";
 
 export interface UpcomingEventDTO {
   id: string | number;
   title: string;
   start_at: string;
+  end_at?: string | null;
   all_day: number;
+  source?: "local" | "ical" | "google";
   member_name: string | null;
   member_color: string | null;
 }
@@ -69,7 +72,7 @@ export function UpcomingEventsCard({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1 min-h-0 overflow-y-auto no-scrollbar">
         {days.map((iso, idx) => {
-          const dayEvents = events.filter((ev) => ev.start_at.slice(0, 10) === iso);
+          const dayEvents = events.filter((ev) => eventOccursOnDate(ev, iso));
           const isToday = idx === 0;
 
           return (
@@ -104,9 +107,7 @@ export function UpcomingEventsCard({
                         {ev.title}
                       </p>
                       <p className="text-[11px] text-stone-500 num-tabular mt-0.5">
-                        {ev.all_day || ev.start_at.length <= 10
-                          ? "Todo el día"
-                          : ev.start_at.slice(11, 16)}
+                        {formatEventDayTimeLabel(ev, iso)}
                       </p>
                     </div>
                   ))}
