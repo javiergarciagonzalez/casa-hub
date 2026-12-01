@@ -102,6 +102,7 @@ export const calendarEvents = sqliteTable("calendar_events", {
   }),
   location: text("location"),
   notes: text("notes"),
+  google_event_id: text("google_event_id"),
   created_at: text("created_at").notNull(),
 });
 
@@ -116,6 +117,15 @@ export const icalFeeds = sqliteTable("ical_feeds", {
   is_enabled: integer("is_enabled").notNull().default(1),
   last_synced_at: text("last_synced_at"),
   last_error: text("last_error"),
+});
+
+export const hiddenIcalEvents = sqliteTable("hidden_ical_events", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  feed_id: integer("feed_id")
+    .notNull()
+    .references(() => icalFeeds.id, { onDelete: "cascade" }),
+  uid: text("uid").notNull(),
+  hidden_at: text("hidden_at").notNull(),
 });
 
 export const chores = sqliteTable("chores", {

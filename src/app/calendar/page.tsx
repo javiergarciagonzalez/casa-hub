@@ -233,27 +233,49 @@ export default function CalendarPage() {
     }
   };
 
-  const handleDeleteLocal = async (numericId: number) => {
+  const handleDeleteEvent = async (ev: UnifiedCalendarEvent) => {
     if (deleting) return;
     setDeleting(true);
     try {
-      const res = await fetch(`/api/calendar/events/${numericId}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { google_deleted?: boolean | null };
-        if (data.google_deleted === true) {
-          setSyncNotice("Evento eliminado de CasaHub y de Google Calendar.");
-        } else if (data.google_deleted === false) {
-          setSyncNotice(
-            "Evento eliminado de CasaHub, pero no se pudo borrar en Google Calendar."
-          );
-        } else {
-          setSyncNotice("Evento eliminado de CasaHub.");
+      if (ev.source === "local" && ev.numeric_id) {
+        const res = await fetch(`/api/calendar/events/${ev.numeric_id}`, {
+          method: "DELETE",
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { google_deleted?: boolean | null };
+          if (data.google_deleted === true) {
+            setSyncNotice("Evento eliminado de CasaHub y de Google Calendar.");
+          } else if (data.google_deleted === false) {
+            setSyncNotice(
+              "Evento eliminado de CasaHub, pero no se pudo borrar en Google Calendar."
+            );
+          } else {
+            setSyncNotice("Evento eliminado de CasaHub.");
+          }
+          setConfirmDelete(false);
+          setViewingEvent(null);
+          void loadEvents();
         }
-        setConfirmDelete(false);
-        setViewingEvent(null);
-        void loadEvents();
+      } else if (ev.source === "ical" && ev.feed_id && ev.external_uid) {
+        const res = await fetch("/api/calendar/ical-events/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            feed_id: ev.feed_id,
+            uid: ev.external_uid,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { google_deleted?: boolean | null };
+          if (data.google_deleted === true) {
+            setSyncNotice("Evento eliminado de CasaHub y de Google Calendar.");
+          } else {
+            setSyncNotice("Evento eliminado de la vista de CasaHub.");
+          }
+          setConfirmDelete(false);
+          setViewingEvent(null);
+          void loadEvents();
+        }
       }
     } finally {
       setDeleting(false);
@@ -736,61 +758,73 @@ export default function CalendarPage() {
               </p>
             )}
 
-            {viewingEvent.read_only ? (
-              <p className="text-xs text-stone-500 bg-stone-100 dark:bg-[#0a1326] rounded-xl px-3 py-2.5">
-                Evento de calendario externo (solo lectura).
-              </p>
-            ) : (
-              viewingEvent.numeric_id && (
-                <div className="pt-1 space-y-2">
-                  {confirmDelete ? (
-                    <div className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-3 space-y-2.5">
-                      <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">
-                        ¿Seguro que quieres eliminar este evento?
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDelete(false)}
-                          disabled={deleting}
-                          className="min-h-[48px] rounded-xl bg-stone-100 dark:bg-[#0a1326] font-semibold text-sm"
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteLocal(viewingEvent.numeric_id!)}
-                          disabled={deleting}
-                          className="min-h-[48px] rounded-xl bg-rose-600 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                          {deleting ? "Eliminando..." : "Sí, eliminar"}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-2.5">
+            {(viewingEvent.source === "local" && viewingEvent.numeric_id) ||
+            (viewingEvent.source === "ical" &&
+              viewingEvent.feed_id &&
+              viewingEvent.external_uid) ? (
+              <div className="pt-1 space-y-2">
+                {viewingEvent.source === "ical" && (
+                  <p className="text-xs text-stone-500 bg-stone-100 dark:bg-[#0a1326] rounded-xl px-3 py-2">
+                    Evento importado de calendario externo ({viewingEvent.source_name}). Al eliminarlo se ocultará en CasaHub.
+                  </p>
+                )}
+
+                {confirmDelete ? (
+                  <div className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-3 space-y-2.5">
+                    <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">
+                      ¿Seguro que quieres eliminar este evento?
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => openEditModal(viewingEvent)}
-                        className="min-h-[48px] rounded-2xl bg-stone-100 hover:bg-stone-200 dark:bg-[#162647] font-semibold text-sm flex items-center justify-center gap-2"
+                        onClick={() => setConfirmDelete(false)}
+                        disabled={deleting}
+                        className="min-h-[48px] rounded-xl bg-stone-100 dark:bg-[#0a1326] font-semibold text-sm"
                       >
-                        <Pencil className="w-4 h-4" />
-                        Editar
+                        Cancelar
                       </button>
                       <button
                         type="button"
-                        onClick={() => setConfirmDelete(true)}
-                        className="min-h-[48px] rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400 font-semibold text-sm flex items-center justify-center gap-2"
+                        onClick={() => void handleDeleteEvent(viewingEvent)}
+                        disabled={deleting}
+                        className="min-h-[48px] rounded-xl bg-rose-600 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
                       >
                         <Trash2 className="w-4 h-4" />
-                        Eliminar
+                        {deleting ? "Eliminando..." : "Sí, eliminar"}
                       </button>
                     </div>
-                  )}
-                </div>
-              )
-            )}
+                  </div>
+                ) : viewingEvent.source === "local" ? (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(viewingEvent)}
+                      className="min-h-[48px] rounded-2xl bg-stone-100 hover:bg-stone-200 dark:bg-[#162647] font-semibold text-sm flex items-center justify-center gap-2"
+                    >
+                      <Pencil className="w-4 h-4" />
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      className="min-h-[48px] rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400 font-semibold text-sm flex items-center justify-center gap-2"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      Eliminar
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="w-full min-h-[48px] rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400 font-semibold text-sm flex items-center justify-center gap-2"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Eliminar evento
+                  </button>
+                )}
+              </div>
+            ) : null}
           </div>
         </div>
       )}

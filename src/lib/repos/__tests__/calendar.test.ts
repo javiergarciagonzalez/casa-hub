@@ -1,9 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { initDatabase } from "@/db";
 import {
+  createIcalFeed,
   createLocalEvent,
   deleteLocalEvent,
   getLocalEventById,
+  hideIcalEvent,
   listUnifiedCalendarEvents,
   updateLocalEvent,
 } from "../calendar";
@@ -86,5 +88,57 @@ describe("Calendar Repository", () => {
     expect(deleteLocalEvent(created.id, db)).toBe(false);
 
     sqlite.close();
+  });
+
+  it("hides deleted external iCal events from listUnifiedCalendarEvents", async () => {
+    const { db, sqlite } = initDatabase(":memory:");
+    const feed = createIcalFeed(
+      {
+        name: "Google Casa",
+        url: "https://calendar.google.com/calendar/ical/test/basic.ics",
+      },
+      db
+    );
+
+    const sampleIcs = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "BEGIN:VEVENT",
+      "UID:ev-123@google.com",
+      "DTSTART;VALUE=DATE:20261215",
+      "DTEND;VALUE=DATE:20261216",
+      "SUMMARY:Reunión colegio",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(sampleIcs, { status: 200 })
+    );
+
+    try {
+      const before = await listUnifiedCalendarEvents(
+        "2026-12-15",
+        "2026-12-15",
+        null,
+        db,
+        true
+      );
+      expect(before.some((e) => e.external_uid === "ev-123@google.com")).toBe(true);
+
+      hideIcalEvent(feed.id, "ev-123@google.com", db);
+
+      const after = await listUnifiedCalendarEvents(
+        "2026-12-15",
+        "2026-12-15",
+        null,
+        db,
+        true
+      );
+      expect(after.some((e) => e.external_uid === "ev-123@google.com")).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+      sqlite.close();
+    }
   });
 });

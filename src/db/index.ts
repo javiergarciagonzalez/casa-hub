@@ -103,6 +103,7 @@ function ensureTables(sqlite: Database.Database): void {
       member_id INTEGER REFERENCES members(id) ON DELETE SET NULL,
       location TEXT,
       notes TEXT,
+      google_event_id TEXT,
       created_at TEXT NOT NULL
     );
 
@@ -116,6 +117,16 @@ function ensureTables(sqlite: Database.Database): void {
       last_synced_at TEXT,
       last_error TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS hidden_ical_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      feed_id INTEGER NOT NULL REFERENCES ical_feeds(id) ON DELETE CASCADE,
+      uid TEXT NOT NULL,
+      hidden_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_hidden_ical_events_feed_uid
+      ON hidden_ical_events(feed_id, uid);
 
     CREATE TABLE IF NOT EXISTS chores (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -171,6 +182,7 @@ function ensureTables(sqlite: Database.Database): void {
     "ALTER TABLE recipes ADD COLUMN prep_effort TEXT NOT NULL DEFAULT 'poca_prep'",
     "ALTER TABLE recipes ADD COLUMN mood TEXT NOT NULL DEFAULT 'casero'",
     "ALTER TABLE recipes ADD COLUMN cuisine TEXT NOT NULL DEFAULT 'española'",
+    "ALTER TABLE calendar_events ADD COLUMN google_event_id TEXT",
   ];
   for (const sql of safeAlters) {
     try {
@@ -218,7 +230,7 @@ export function seedDefaultData(sqlite: Database.Database): void {
       "INSERT INTO members (name, avatar_emoji, color, is_pet, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)"
     );
     insertMember.run("Gon", "👨", "#3b82f6", 0, 1, now);
-    insertMember.run("Pareja", "👩", "#10b981", 0, 2, now);
+    insertMember.run("Marina", "👩", "#10b981", 0, 2, now);
     insertMember.run("Neo", "🐶", "#f59e0b", 1, 3, now);
   }
 

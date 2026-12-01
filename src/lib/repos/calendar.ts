@@ -1,11 +1,20 @@
 import { asc, eq } from "drizzle-orm";
 import { getDb, type CasaHubDb } from "@/db";
-import { calendarEvents, icalFeeds, members, type IcalFeed } from "@/db/schema";
+import {
+  calendarEvents,
+  hiddenIcalEvents,
+  icalFeeds,
+  members,
+  type IcalFeed,
+} from "@/db/schema";
 import { parseIcsEvents, type ParsedIcsEvent } from "@/lib/ical-parser";
+import { eventOverlapsDateRange } from "@/lib/calendar-utils";
 
 export interface UnifiedCalendarEvent {
   id: string;
   numeric_id?: number;
+  feed_id?: number;
+  external_uid?: string;
   title: string;
   start_at: string;
   end_at: string | null;
@@ -28,6 +37,7 @@ export interface CreateEventInput {
   member_id?: number | null;
   location?: string | null;
   notes?: string | null;
+  google_event_id?: string | null;
 }
 
 interface FeedCacheEntry {
@@ -48,10 +58,9 @@ async function fetchFeedEvents(
   const now = Date.now();
   const cached = icalCache.get(feed.id);
   if (!forceRefresh && cached && cached.expiresAt > now) {
-    return cached.events.filter((ev) => {
-      const d = ev.start_at.slice(0, 10);
-      return d >= startDate && d <= endDate;
-    });
+    return cached.events.filter((ev) =>
+      eventOverlapsDateRange({ ...ev, source: "ical" }, startDate, endDate)
+    );
   }
 
   const controller = new AbortController();
@@ -75,10 +84,9 @@ async function fetchFeedEvents(
       .where(eq(icalFeeds.id, feed.id))
       .run();
 
-    return parsedAll.filter((ev) => {
-      const d = ev.start_at.slice(0, 10);
-      return d >= startDate && d <= endDate;
-    });
+    return parsedAll.filter((ev) =>
+      eventOverlapsDateRange({ ...ev, source: "ical" }, startDate, endDate)
+    );
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Error de descarga";
     db.update(icalFeeds)
@@ -86,10 +94,9 @@ async function fetchFeedEvents(
       .where(eq(icalFeeds.id, feed.id))
       .run();
     if (cached) {
-      return cached.events.filter((ev) => {
-        const d = ev.start_at.slice(0, 10);
-        return d >= startDate && d <= endDate;
-      });
+      return cached.events.filter((ev) =>
+        eventOverlapsDateRange({ ...ev, source: "ical" }, startDate, endDate)
+      );
     }
     return [];
   } finally {
@@ -114,6 +121,7 @@ export async function listUnifiedCalendarEvents(
       member_id: calendarEvents.member_id,
       location: calendarEvents.location,
       notes: calendarEvents.notes,
+      google_event_id: calendarEvents.google_event_id,
       member_name: members.name,
       member_color: members.color,
     })
@@ -124,8 +132,20 @@ export async function listUnifiedCalendarEvents(
 
   const unified: UnifiedCalendarEvent[] = localRows
     .filter((row) => {
-      const day = row.start_at.slice(0, 10);
-      if (day < startDate || day > endDate) return false;
+      if (
+        !eventOverlapsDateRange(
+          {
+            start_at: row.start_at,
+            end_at: row.end_at,
+            all_day: row.all_day,
+            source: "local",
+          },
+          startDate,
+          endDate
+        )
+      ) {
+        return false;
+      }
       if (memberId && row.member_id !== memberId) return false;
       return true;
     })
@@ -146,6 +166,12 @@ export async function listUnifiedCalendarEvents(
       read_only: false,
     }));
 
+  const syncedGoogleIds = new Set(
+    localRows
+      .map((r) => r.google_event_id)
+      .filter((id): id is string => Boolean(id))
+  );
+
   // External iCal feeds
   const enabledFeeds = db
     .select()
@@ -153,12 +179,29 @@ export async function listUnifiedCalendarEvents(
     .where(eq(icalFeeds.is_enabled, 1))
     .all();
 
+  const hiddenRows = db
+    .select({
+      feed_id: hiddenIcalEvents.feed_id,
+      uid: hiddenIcalEvents.uid,
+    })
+    .from(hiddenIcalEvents)
+    .all();
+  const hiddenKeys = new Set(hiddenRows.map((r) => `${r.feed_id}::${r.uid}`));
+
   for (const feed of enabledFeeds) {
     if (memberId && feed.member_id !== memberId) continue;
     const feedEvents = await fetchFeedEvents(feed, startDate, endDate, db, forceRefresh);
     for (const ev of feedEvents) {
+      if (hiddenKeys.has(`${feed.id}::${ev.uid}`)) continue;
+      const isAlreadyLocal =
+        syncedGoogleIds.has(ev.uid) ||
+        Array.from(syncedGoogleIds).some((gid) => ev.uid.startsWith(`${gid}@`));
+      if (isAlreadyLocal) continue;
+
       unified.push({
         id: `ical-${feed.id}-${ev.uid}`,
+        feed_id: feed.id,
+        external_uid: ev.uid,
         title: ev.title,
         start_at: ev.start_at,
         end_at: ev.end_at,
@@ -194,9 +237,18 @@ export function createLocalEvent(
       member_id: input.member_id ?? null,
       location: input.location ?? null,
       notes: input.notes ?? null,
+      google_event_id: input.google_event_id ?? null,
       created_at: now,
     })
     .returning()
+    .get();
+}
+
+export function getLocalEventById(id: number, db: CasaHubDb = getDb()) {
+  return db
+    .select()
+    .from(calendarEvents)
+    .where(eq(calendarEvents.id, id))
     .get();
 }
 
@@ -220,6 +272,7 @@ export function updateLocalEvent(
   if (input.member_id !== undefined) updates.member_id = input.member_id;
   if (input.location !== undefined) updates.location = input.location;
   if (input.notes !== undefined) updates.notes = input.notes;
+  if (input.google_event_id !== undefined) updates.google_event_id = input.google_event_id;
 
   return db
     .update(calendarEvents)
@@ -296,4 +349,27 @@ export function deleteIcalFeed(id: number, db: CasaHubDb = getDb()): boolean {
   db.delete(icalFeeds).where(eq(icalFeeds.id, id)).run();
   icalCache.delete(id);
   return true;
+}
+
+export function getIcalFeedById(
+  id: number,
+  db: CasaHubDb = getDb()
+): IcalFeed | undefined {
+  return db.select().from(icalFeeds).where(eq(icalFeeds.id, id)).get();
+}
+
+export function hideIcalEvent(
+  feedId: number,
+  uid: string,
+  db: CasaHubDb = getDb()
+): void {
+  db.insert(hiddenIcalEvents)
+    .values({
+      feed_id: feedId,
+      uid,
+      hidden_at: new Date().toISOString(),
+    })
+    .onConflictDoNothing()
+    .run();
+  icalCache.delete(feedId);
 }
