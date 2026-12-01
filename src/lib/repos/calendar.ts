@@ -9,12 +9,16 @@ import {
 } from "@/db/schema";
 import { parseIcsEvents, type ParsedIcsEvent } from "@/lib/ical-parser";
 import { eventOverlapsDateRange } from "@/lib/calendar-utils";
-import { listGoogleCalendarEvents } from "@/lib/google-calendar";
+import {
+  extractGoogleCalendarIdFromIcalUrl,
+  listGoogleCalendarEvents,
+} from "@/lib/google-calendar";
 
 export interface UnifiedCalendarEvent {
   id: string;
   numeric_id?: number;
   google_event_id?: string;
+  google_calendar_id?: string;
   feed_id?: number;
   external_uid?: string;
   title: string;
@@ -174,9 +178,50 @@ export async function listUnifiedCalendarEvents(
       .filter((id): id is string => Boolean(id))
   );
 
-  // Google Calendar API events (full read/write when Google OAuth is connected)
+  // External iCal feeds (loaded early so Google Calendar feeds can use OAuth API directly)
+  const enabledFeeds = db
+    .select()
+    .from(icalFeeds)
+    .where(eq(icalFeeds.is_enabled, 1))
+    .all();
+
+  const googleTargets: Array<{
+    calendarId: string;
+    sourceName: string;
+    color: string;
+    memberId: number | null;
+  }> = [];
+
   if (!memberId) {
-    const googleEvents = await listGoogleCalendarEvents(startDate, endDate);
+    googleTargets.push({
+      calendarId: "primary",
+      sourceName: "Google Calendar",
+      color: "#0284c7",
+      memberId: null,
+    });
+  }
+
+  for (const feed of enabledFeeds) {
+    if (memberId && feed.member_id !== memberId) continue;
+    const calId = extractGoogleCalendarIdFromIcalUrl(feed.url);
+    if (calId && !googleTargets.some((t) => t.calendarId === calId)) {
+      googleTargets.push({
+        calendarId: calId,
+        sourceName: feed.name,
+        color: feed.color || "#0284c7",
+        memberId: feed.member_id,
+      });
+    }
+  }
+
+  const googleResults = await Promise.all(
+    googleTargets.map(async (target) => ({
+      target,
+      events: await listGoogleCalendarEvents(startDate, endDate, target.calendarId),
+    }))
+  );
+
+  for (const { target, events: googleEvents } of googleResults) {
     for (const gev of googleEvents) {
       if (gev.iCalUID) syncedGoogleIds.add(gev.iCalUID);
       if (syncedGoogleIds.has(gev.id)) continue;
@@ -198,30 +243,24 @@ export async function listUnifiedCalendarEvents(
       }
 
       unified.push({
-        id: `google-${gev.id}`,
+        id: `google-${target.calendarId}-${gev.id}`,
         google_event_id: gev.id,
+        google_calendar_id: target.calendarId,
         title: gev.title,
         start_at: gev.start_at,
         end_at: gev.end_at,
         all_day: gev.all_day,
-        member_id: null,
-        member_name: null,
-        color: "#0284c7",
+        member_id: target.memberId,
+        member_name: target.memberId ? target.sourceName : null,
+        color: target.color,
         location: gev.location,
         notes: gev.notes,
         source: "google",
-        source_name: "Google Calendar",
+        source_name: target.sourceName,
         read_only: false,
       });
     }
   }
-
-  // External iCal feeds
-  const enabledFeeds = db
-    .select()
-    .from(icalFeeds)
-    .where(eq(icalFeeds.is_enabled, 1))
-    .all();
 
   const hiddenRows = db
     .select({

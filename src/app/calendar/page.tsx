@@ -50,7 +50,7 @@ export default function CalendarPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingTarget, setEditingTarget] = useState<
     | { kind: "local"; id: number }
-    | { kind: "google"; googleEventId: string }
+    | { kind: "google"; googleEventId: string; googleCalendarId?: string }
     | null
   >(null);
   const [saving, setSaving] = useState(false);
@@ -156,7 +156,11 @@ export default function CalendarPage() {
     if (ev.source === "local" && ev.numeric_id) {
       setEditingTarget({ kind: "local", id: ev.numeric_id });
     } else if (ev.source === "google" && ev.google_event_id) {
-      setEditingTarget({ kind: "google", googleEventId: ev.google_event_id });
+      setEditingTarget({
+        kind: "google",
+        googleEventId: ev.google_event_id,
+        googleCalendarId: ev.google_calendar_id,
+      });
     } else {
       return;
     }
@@ -214,9 +218,9 @@ export default function CalendarPage() {
           start_at,
           end_at,
           all_day: allDay,
-          ...(editingTarget?.kind !== "google"
-            ? { member_id: memberId ? Number(memberId) : null }
-            : {}),
+          ...(editingTarget?.kind === "google"
+            ? { calendar_id: editingTarget.googleCalendarId || "primary" }
+            : { member_id: memberId ? Number(memberId) : null }),
           location: location.trim() || null,
           notes: notes.trim() || null,
         }),
@@ -277,8 +281,11 @@ export default function CalendarPage() {
           void loadEvents();
         }
       } else if (ev.source === "google" && ev.google_event_id) {
+        const calParam = encodeURIComponent(ev.google_calendar_id || "primary");
         const res = await fetch(
-          `/api/calendar/google-events/${encodeURIComponent(ev.google_event_id)}`,
+          `/api/calendar/google-events/${encodeURIComponent(
+            ev.google_event_id
+          )}?calendarId=${calParam}`,
           { method: "DELETE" }
         );
         if (res.ok) {

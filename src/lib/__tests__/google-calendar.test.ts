@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildGoogleEventPayload,
+  extractGoogleCalendarIdFromIcalUrl,
   parseGoogleDateTimeToLocal,
 } from "../google-calendar";
 
@@ -51,5 +52,16 @@ describe("google-calendar payload builder", () => {
     expect(parseGoogleDateTimeToLocal("2026-07-01T08:15:00Z")).toBe(
       "2026-07-01T10:15:00"
     );
+  });
+
+  it("extracts Google Calendar IDs from Google iCal URLs", () => {
+    expect(
+      extractGoogleCalendarIdFromIcalUrl(
+        "https://calendar.google.com/calendar/ical/family123%40group.calendar.google.com/private-abc/basic.ics"
+      )
+    ).toBe("family123@group.calendar.google.com");
+    expect(
+      extractGoogleCalendarIdFromIcalUrl("https://example.com/calendar.ics")
+    ).toBeNull();
   });
 });

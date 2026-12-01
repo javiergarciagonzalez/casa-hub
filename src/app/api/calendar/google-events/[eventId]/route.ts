@@ -16,6 +16,7 @@ export async function PATCH(
     }
 
     const body = (await req.json()) as {
+      calendar_id?: string;
       title?: string;
       start_at?: string;
       end_at?: string | null;
@@ -31,14 +32,19 @@ export async function PATCH(
       );
     }
 
-    const result = await updateGoogleCalendarEvent(cleanId, {
-      title: body.title.trim(),
-      start_at: body.start_at.trim(),
-      end_at: body.end_at ?? null,
-      all_day: body.all_day,
-      location: body.location ?? null,
-      notes: body.notes ?? null,
-    });
+    const calendarId = body.calendar_id?.trim() || "primary";
+    const result = await updateGoogleCalendarEvent(
+      cleanId,
+      {
+        title: body.title.trim(),
+        start_at: body.start_at.trim(),
+        end_at: body.end_at ?? null,
+        all_day: body.all_day,
+        location: body.location ?? null,
+        notes: body.notes ?? null,
+      },
+      calendarId
+    );
 
     if (!result.ok) {
       return NextResponse.json(
@@ -66,7 +72,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ eventId: string }> }
 ) {
   try {
@@ -76,7 +82,10 @@ export async function DELETE(
       return NextResponse.json({ error: "ID inválido" }, { status: 400 });
     }
 
-    const deleted = await deleteGoogleCalendarEvent(cleanId);
+    const url = new URL(req.url);
+    const calendarId = url.searchParams.get("calendarId")?.trim() || "primary";
+
+    const deleted = await deleteGoogleCalendarEvent(cleanId, calendarId);
     if (!deleted) {
       return NextResponse.json(
         { error: "No se pudo eliminar el evento en Google Calendar" },

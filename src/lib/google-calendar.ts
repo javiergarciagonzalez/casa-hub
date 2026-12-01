@@ -20,6 +20,7 @@ export interface GoogleCalendarSyncResult {
 
 export interface GoogleCalendarEventDTO {
   id: string;
+  calendarId: string;
   title: string;
   start_at: string;
   end_at: string | null;
@@ -30,6 +31,18 @@ export interface GoogleCalendarEventDTO {
 }
 
 const DEFAULT_TIMEZONE = "Europe/Madrid";
+
+export function extractGoogleCalendarIdFromIcalUrl(url: string): string | null {
+  const match = url.match(
+    /^https?:\/\/calendar\.google\.com\/calendar\/ical\/([^/]+)\//i
+  );
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
 
 export function parseGoogleDateTimeToLocal(rawDateTime: string): string {
   const dt = new Date(rawDateTime);
@@ -52,7 +65,8 @@ export function parseGoogleDateTimeToLocal(rawDateTime: string): string {
 
 export async function listGoogleCalendarEvents(
   startDate: string,
-  endDate: string
+  endDate: string,
+  calendarId = "primary"
 ): Promise<GoogleCalendarEventDTO[]> {
   const token = await getValidAccessToken();
   if (!token) return [];
@@ -70,7 +84,9 @@ export async function listGoogleCalendarEvents(
     });
 
     const res = await fetch(
-      `https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`,
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
+        calendarId
+      )}/events?${params.toString()}`,
       {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
@@ -117,6 +133,7 @@ export async function listGoogleCalendarEvents(
 
       out.push({
         id: item.id,
+        calendarId,
         title: item.summary?.trim() || "(Sin título)",
         start_at,
         end_at,
@@ -232,7 +249,8 @@ export async function createGoogleCalendarEvent(
 
 export async function updateGoogleCalendarEvent(
   googleEventId: string,
-  input: GoogleCalendarEventInput
+  input: GoogleCalendarEventInput,
+  calendarId = "primary"
 ): Promise<GoogleCalendarSyncResult> {
   const token = await getValidAccessToken();
   if (!token || !googleEventId) {
@@ -246,9 +264,9 @@ export async function updateGoogleCalendarEvent(
     if (payload.description === undefined) payload.description = "";
 
     const res = await fetch(
-      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(
-        googleEventId
-      )}`,
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
+        calendarId
+      )}/events/${encodeURIComponent(googleEventId)}`,
       {
         method: "PATCH",
         headers: {
@@ -284,16 +302,17 @@ export async function updateGoogleCalendarEvent(
 }
 
 export async function deleteGoogleCalendarEvent(
-  googleEventId: string
+  googleEventId: string,
+  calendarId = "primary"
 ): Promise<boolean> {
   const token = await getValidAccessToken();
   if (!token || !googleEventId) return false;
 
   try {
     const res = await fetch(
-      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(
-        googleEventId
-      )}`,
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
+        calendarId
+      )}/events/${encodeURIComponent(googleEventId)}`,
       {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
