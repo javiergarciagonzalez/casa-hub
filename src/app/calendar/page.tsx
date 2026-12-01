@@ -7,6 +7,7 @@ import {
   Plus,
   X,
   Trash2,
+  Pencil,
   MapPin,
   Calendar as CalendarIcon,
   RefreshCw,
@@ -14,6 +15,11 @@ import {
 import { useApp } from "@/context/AppContext";
 import type { UnifiedCalendarEvent } from "@/lib/repos/calendar";
 import { getTodayIsoDate } from "@/lib/formatters";
+import {
+  eventOccursOnDate,
+  formatEventDayTimeLabel,
+  formatEventRangeSummary,
+} from "@/lib/calendar-utils";
 
 type CalendarView = "week" | "day" | "month";
 
@@ -38,13 +44,20 @@ export default function CalendarPage() {
   const [selectedMemberId, setSelectedMemberId] = useState<number | null>(null);
   const [events, setEvents] = useState<UnifiedCalendarEvent[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
-  // Create / View Event Modal
-  const [createOpen, setCreateOpen] = useState(false);
+  // Create / Edit / View Event Modal
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingEventId, setEditingEventId] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [viewingEvent, setViewingEvent] = useState<UnifiedCalendarEvent | null>(null);
   const [title, setTitle] = useState("");
   const [dateStr, setDateStr] = useState(() => getTodayIsoDate());
+  const [endDateStr, setEndDateStr] = useState(() => getTodayIsoDate());
   const [timeStr, setTimeStr] = useState("10:00");
+  const [endTimeStr, setEndTimeStr] = useState("11:00");
   const [allDay, setAllDay] = useState(false);
   const [memberId, setMemberId] = useState<string>("");
   const [location, setLocation] = useState("");
@@ -111,35 +124,140 @@ export default function CalendarPage() {
     });
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const defaultEndTimeFromStart = (hhmm: string): string => {
+    const [hStr, mStr] = hhmm.split(":");
+    const h = Number(hStr);
+    const m = Number(mStr);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return "11:00";
+    if (h >= 23) return "23:59";
+    return `${String(h + 1).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  };
+
+  const openCreateModal = () => {
+    const iso = toIso(anchorDate);
+    setEditingEventId(null);
+    setTitle("");
+    setDateStr(iso);
+    setEndDateStr(iso);
+    setTimeStr("10:00");
+    setEndTimeStr("11:00");
+    setAllDay(false);
+    setMemberId("");
+    setLocation("");
+    setNotes("");
+    setFormOpen(true);
+  };
+
+  const openEditModal = (ev: UnifiedCalendarEvent) => {
+    if (ev.read_only || !ev.numeric_id) return;
+    const startDay = ev.start_at.slice(0, 10);
+    const endDay = ev.end_at ? ev.end_at.slice(0, 10) : startDay;
+    const startTime =
+      !ev.all_day && ev.start_at.length >= 16 ? ev.start_at.slice(11, 16) : "10:00";
+    const endTime =
+      !ev.all_day && ev.end_at && ev.end_at.length >= 16
+        ? ev.end_at.slice(11, 16)
+        : defaultEndTimeFromStart(startTime);
+
+    setEditingEventId(ev.numeric_id);
+    setTitle(ev.title);
+    setDateStr(startDay);
+    setEndDateStr(endDay >= startDay ? endDay : startDay);
+    setTimeStr(startTime);
+    setEndTimeStr(endTime);
+    setAllDay(ev.all_day);
+    setMemberId(ev.member_id ? String(ev.member_id) : "");
+    setLocation(ev.location ?? "");
+    setNotes(ev.notes ?? "");
+    setConfirmDelete(false);
+    setViewingEvent(null);
+    setFormOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || saving) return;
+    const effectiveEndDate = endDateStr >= dateStr ? endDateStr : dateStr;
     const start_at = allDay ? dateStr : `${dateStr}T${timeStr}:00`;
-    const res = await fetch("/api/calendar/events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: title.trim(),
-        start_at,
-        all_day: allDay,
-        member_id: memberId ? Number(memberId) : null,
-        location: location.trim() || null,
-        notes: notes.trim() || null,
-      }),
-    });
-    if (res.ok) {
-      setTitle("");
-      setLocation("");
-      setNotes("");
-      setCreateOpen(false);
-      void loadEvents();
+    const end_at = allDay
+      ? effectiveEndDate > dateStr
+        ? effectiveEndDate
+        : null
+      : `${effectiveEndDate}T${endTimeStr}:00`;
+
+    setSaving(true);
+    try {
+      const isEdit = editingEventId !== null;
+      const endpoint = isEdit
+        ? `/api/calendar/events/${editingEventId}`
+        : "/api/calendar/events";
+      const res = await fetch(endpoint, {
+        method: isEdit ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          start_at,
+          end_at,
+          all_day: allDay,
+          member_id: memberId ? Number(memberId) : null,
+          location: location.trim() || null,
+          notes: notes.trim() || null,
+        }),
+      });
+      if (res.ok) {
+        const saved = (await res.json()) as {
+          google_sync?: { ok?: boolean; skipped?: boolean; error?: string };
+        };
+        if (saved.google_sync?.ok) {
+          setSyncNotice(
+            isEdit
+              ? "Evento actualizado y sincronizado con Google Calendar."
+              : "Evento guardado y sincronizado con Google Calendar."
+          );
+        } else if (saved.google_sync?.error) {
+          setSyncNotice(
+            `Guardado en CasaHub, pero no en Google Calendar (${saved.google_sync.error}). Reconecta Google en Ajustes si acabas de cambiar los permisos.`
+          );
+        } else {
+          setSyncNotice(isEdit ? "Evento actualizado en CasaHub." : null);
+        }
+        setEditingEventId(null);
+        setTitle("");
+        setLocation("");
+        setNotes("");
+        setFormOpen(false);
+        void loadEvents();
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDeleteLocal = async (numericId: number) => {
-    await fetch(`/api/calendar/events/${numericId}`, { method: "DELETE" });
-    setViewingEvent(null);
-    void loadEvents();
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/calendar/events/${numericId}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { google_deleted?: boolean | null };
+        if (data.google_deleted === true) {
+          setSyncNotice("Evento eliminado de CasaHub y de Google Calendar.");
+        } else if (data.google_deleted === false) {
+          setSyncNotice(
+            "Evento eliminado de CasaHub, pero no se pudo borrar en Google Calendar."
+          );
+        } else {
+          setSyncNotice("Evento eliminado de CasaHub.");
+        }
+        setConfirmDelete(false);
+        setViewingEvent(null);
+        void loadEvents();
+      }
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const headerLabel = useMemo(() => {
@@ -224,10 +342,7 @@ export default function CalendarPage() {
 
           <button
             type="button"
-            onClick={() => {
-              setDateStr(toIso(anchorDate));
-              setCreateOpen(true);
-            }}
+            onClick={openCreateModal}
             className="min-h-[48px] px-4 rounded-2xl btn-primary font-semibold text-sm flex items-center gap-2"
           >
             <Plus className="w-5 h-5" />
@@ -237,6 +352,19 @@ export default function CalendarPage() {
       </div>
 
       {/* Member Filter Chips */}
+      {syncNotice && (
+        <div className="rounded-2xl bg-sky-500/10 border border-sky-500/30 px-4 py-3 text-sm flex items-center justify-between gap-3">
+          <span>{syncNotice}</span>
+          <button
+            type="button"
+            onClick={() => setSyncNotice(null)}
+            className="min-h-[36px] min-w-[36px] rounded-xl flex items-center justify-center text-stone-500"
+            aria-label="Cerrar aviso"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -289,7 +417,7 @@ export default function CalendarPage() {
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-base truncate">{ev.title}</p>
                   <p className="text-xs text-stone-500 num-tabular">
-                    {ev.all_day ? "Todo el día" : ev.start_at.slice(11, 16)}
+                    {formatEventDayTimeLabel(ev, range.start)}
                     {ev.member_name ? ` · ${ev.member_name}` : ""}
                     {ev.location ? ` · ${ev.location}` : ""}
                   </p>
@@ -305,7 +433,7 @@ export default function CalendarPage() {
           {range.days.map((d) => {
             const iso = toIso(d);
             const isToday = iso === todayIso;
-            const dayEvents = events.filter((e) => e.start_at.slice(0, 10) === iso);
+            const dayEvents = events.filter((e) => eventOccursOnDate(e, iso));
 
             return (
               <section
@@ -342,7 +470,7 @@ export default function CalendarPage() {
                     >
                       <p className="text-xs font-bold line-clamp-2">{ev.title}</p>
                       <p className="text-[11px] text-stone-500 num-tabular mt-0.5">
-                        {ev.all_day ? "Todo el día" : ev.start_at.slice(11, 16)}
+                        {formatEventDayTimeLabel(ev, iso)}
                       </p>
                     </button>
                   ))}
@@ -368,7 +496,7 @@ export default function CalendarPage() {
               const iso = toIso(d);
               const isToday = iso === todayIso;
               const inMonth = d.getMonth() === anchorDate.getMonth();
-              const dayEvents = events.filter((e) => e.start_at.slice(0, 10) === iso);
+              const dayEvents = events.filter((e) => eventOccursOnDate(e, iso));
 
               return (
                 <div
@@ -398,23 +526,32 @@ export default function CalendarPage() {
         </div>
       )}
 
-      {/* Create Event Modal */}
-      {createOpen && (
+      {/* Create / Edit Event Modal */}
+      {formOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-          onClick={() => setCreateOpen(false)}
+          onClick={() => {
+            setFormOpen(false);
+            setEditingEventId(null);
+          }}
         >
           <form
-            onSubmit={handleCreate}
+            onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl bg-white border border-stone-200/80 p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-3xl bg-white border border-stone-200/80 p-6 space-y-4 shadow-2xl max-h-[90dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold">Nuevo evento</h3>
+              <h3 className="text-xl font-bold">
+                {editingEventId !== null ? "Editar evento" : "Nuevo evento"}
+              </h3>
               <button
                 type="button"
-                onClick={() => setCreateOpen(false)}
+                onClick={() => {
+                  setFormOpen(false);
+                  setEditingEventId(null);
+                }}
                 className="min-h-[48px] min-w-[48px] rounded-xl bg-stone-100 flex items-center justify-center"
+                aria-label="Cerrar formulario"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -429,22 +566,67 @@ export default function CalendarPage() {
               className="w-full min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
             />
 
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="date"
-                required
-                value={dateStr}
-                onChange={(e) => setDateStr(e.target.value)}
-                className="min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
-              />
-              {!allDay && (
-                <input
-                  type="time"
-                  value={timeStr}
-                  onChange={(e) => setTimeStr(e.target.value)}
-                  className="min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
-                />
-              )}
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-500 mb-1">
+                    Inicio
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={dateStr}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setDateStr(next);
+                      if (endDateStr < next) setEndDateStr(next);
+                    }}
+                    className="w-full min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
+                  />
+                </div>
+                {!allDay && (
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-500 mb-1">
+                      Hora inicio
+                    </label>
+                    <input
+                      type="time"
+                      value={timeStr}
+                      onChange={(e) => setTimeStr(e.target.value)}
+                      className="w-full min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-500 mb-1">
+                    Fin
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    min={dateStr}
+                    value={endDateStr}
+                    onChange={(e) => setEndDateStr(e.target.value)}
+                    className="w-full min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
+                  />
+                </div>
+                {!allDay && (
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-500 mb-1">
+                      Hora fin
+                    </label>
+                    <input
+                      type="time"
+                      value={endTimeStr}
+                      onChange={(e) => setEndTimeStr(e.target.value)}
+                      className="w-full min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             <label className="flex items-center gap-3 min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 cursor-pointer">
@@ -488,9 +670,14 @@ export default function CalendarPage() {
 
             <button
               type="submit"
-              className="w-full min-h-[52px] rounded-2xl btn-primary font-semibold"
+              disabled={saving}
+              className="w-full min-h-[52px] rounded-2xl btn-primary font-semibold disabled:opacity-60"
             >
-              Guardar evento
+              {saving
+                ? "Guardando..."
+                : editingEventId !== null
+                ? "Guardar cambios"
+                : "Guardar evento"}
             </button>
           </form>
         </div>
@@ -500,7 +687,10 @@ export default function CalendarPage() {
       {viewingEvent && (
         <div
           className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-          onClick={() => setViewingEvent(null)}
+          onClick={() => {
+            setConfirmDelete(false);
+            setViewingEvent(null);
+          }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -518,15 +708,19 @@ export default function CalendarPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setViewingEvent(null)}
+                onClick={() => {
+                  setConfirmDelete(false);
+                  setViewingEvent(null);
+                }}
                 className="min-h-[48px] min-w-[48px] rounded-xl bg-stone-100 flex items-center justify-center"
+                aria-label="Cerrar detalle"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <p className="text-sm text-stone-500 num-tabular">
-              {viewingEvent.start_at.replace("T", " ").slice(0, 16)}
+              {formatEventRangeSummary(viewingEvent)}
             </p>
 
             {viewingEvent.location && (
@@ -542,15 +736,60 @@ export default function CalendarPage() {
               </p>
             )}
 
-            {!viewingEvent.read_only && viewingEvent.numeric_id && (
-              <button
-                type="button"
-                onClick={() => void handleDeleteLocal(viewingEvent.numeric_id!)}
-                className="w-full min-h-[48px] rounded-2xl bg-rose-500/15 text-rose-600 font-semibold text-sm flex items-center justify-center gap-2"
-              >
-                <Trash2 className="w-4 h-4" />
-                Eliminar evento
-              </button>
+            {viewingEvent.read_only ? (
+              <p className="text-xs text-stone-500 bg-stone-100 dark:bg-[#0a1326] rounded-xl px-3 py-2.5">
+                Evento de calendario externo (solo lectura).
+              </p>
+            ) : (
+              viewingEvent.numeric_id && (
+                <div className="pt-1 space-y-2">
+                  {confirmDelete ? (
+                    <div className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-3 space-y-2.5">
+                      <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">
+                        ¿Seguro que quieres eliminar este evento?
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(false)}
+                          disabled={deleting}
+                          className="min-h-[48px] rounded-xl bg-stone-100 dark:bg-[#0a1326] font-semibold text-sm"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteLocal(viewingEvent.numeric_id!)}
+                          disabled={deleting}
+                          className="min-h-[48px] rounded-xl bg-rose-600 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          {deleting ? "Eliminando..." : "Sí, eliminar"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(viewingEvent)}
+                        className="min-h-[48px] rounded-2xl bg-stone-100 hover:bg-stone-200 dark:bg-[#162647] font-semibold text-sm flex items-center justify-center gap-2"
+                      >
+                        <Pencil className="w-4 h-4" />
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(true)}
+                        className="min-h-[48px] rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400 font-semibold text-sm flex items-center justify-center gap-2"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Eliminar
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )
             )}
           </div>
         </div>
