@@ -8,7 +8,7 @@ This document defines the **strict rules** that any agent or model (especially f
 
 Before writing a single line of code:
 
-1. **Read your task file** in `tasks/XX-*.md`.
+1. **Read your task file** in `tasks/XX-*.md` (and `AGENTS.local.md` if present in the repo root for local environment context).
 2. **Check `ARCHITECTURE.md`** to confirm exact table names, column names, API routes, and file paths. **DO NOT invent different column names or routes.**
 3. **Check `DESIGN_SYSTEM.md`** for colors, touch target sizes (`min-h-[48px]`), light mode, and dark mode (`html.dark`).
 4. **Implement only the scope of the current task.** Do not jump ahead to future tasks or refactor unrelated files.
