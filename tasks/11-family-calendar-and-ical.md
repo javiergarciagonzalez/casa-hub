@@ -1,12 +1,12 @@
-# Tarea 11: Calendario Familiar + Feeds Externos iCal (`/calendar`, estilo Skylight)
+# Task 11: Family Calendar + External iCal Feeds (`/calendar`, Skylight style)
 
-## Objetivo
-Implementar el calendario familiar táctil con vistas Día, Semana y Mes, eventos codificados por color según miembro del hogar y sincronización solo lectura de feeds externos `.ics` (Google Calendar / Apple iCloud) cacheados en el servidor.
+## Objective
+Implement the touch-friendly family calendar with Day, Week, and Month views, color-coded events by household member, and read-only synchronization of external `.ics` feeds (Google Calendar / Apple iCloud) cached on the server.
 
-## Dependencias
-- Tareas 02 y 03 completadas.
+## Dependencies
+- Tasks 02 and 03 completed.
 
-## Archivos a crear / modificar
+## Files to create / modify
 - `src/lib/ical-parser.ts`
 - `src/lib/repos/calendar.ts`
 - `src/app/api/calendar/events/route.ts`
@@ -16,42 +16,42 @@ Implementar el calendario familiar táctil con vistas Día, Semana y Mes, evento
 - `src/app/calendar/page.tsx`
 - `src/lib/__tests__/ical-parser.test.ts`
 
-## Especificación detallada
+## Detailed Specification
 
-### 1. `src/lib/ical-parser.ts` (Sin dependencias externas pesadas)
-- Parser ligero y robusto de archivos `.ics` (RFC 5545 básico):
-  - Desdobla líneas continuadas (`\r\n ` o `\n `).
-  - Extrae bloques `BEGIN:VEVENT` ... `END:VEVENT`.
-  - Parsea `UID`, `SUMMARY`, `DTSTART` (soportando `YYYYMMDD`, `YYYYMMDDTHHMMSSZ`, `DTSTART;TZID=...:YYYYMMDDTHHMMSS`), `DTEND`, `LOCATION`, `DESCRIPTION`.
-  - Filtra eventos dentro de un rango `[startDate, endDate]`.
-- Caché en memoria de servidor (15 minutos por `feed.id`) para no saturar Google/Apple en cada recarga del iPad.
-- Si un feed falla al descargarse, guarda `last_error` en `ical_feeds` y devuelve los demás eventos sin romper la respuesta.
+### 1. `src/lib/ical-parser.ts` (No heavy external dependencies)
+- Lightweight and robust `.ics` file parser (basic RFC 5545):
+  - Unfolds continuation lines (`\r\n ` or `\n `).
+  - Extracts `BEGIN:VEVENT` ... `END:VEVENT` blocks.
+  - Parses `UID`, `SUMMARY`, `DTSTART` (supporting `YYYYMMDD`, `YYYYMMDDTHHMMSSZ`, `DTSTART;TZID=...:YYYYMMDDTHHMMSS`), `DTEND`, `LOCATION`, `DESCRIPTION`.
+  - Filters events within a `[startDate, endDate]` range.
+- Server-side in-memory cache (15 minutes per `feed.id`) to avoid hammering Google/Apple on every iPad reload.
+- If a feed fails to download, stores `last_error` in `ical_feeds` and returns the remaining events without breaking the response.
 
 ### 2. Endpoints
 - `GET /api/calendar/events?start=YYYY-MM-DD&end=YYYY-MM-DD&memberId=...`:
-  - Combina `calendar_events` locales + eventos parseados de `ical_feeds` con `is_enabled = 1`.
-  - Marca cada evento con `source: "local" | "ical"` y `read_only: boolean`.
-- `POST /api/calendar/events` y `PATCH / DELETE /api/calendar/events/[id]`: CRUD para eventos locales.
-- `GET / POST /api/calendar/ical-feeds` y `PATCH / DELETE /api/calendar/ical-feeds/[id]`: gestión de suscripciones `.ics` (validando URL `http://` o `https://`).
+  - Combines local `calendar_events` + parsed events from `ical_feeds` with `is_enabled = 1`.
+  - Marks each event with `source: "local" | "ical"` and `read_only: boolean`.
+- `POST /api/calendar/events` and `PATCH / DELETE /api/calendar/events/[id]`: CRUD for local events.
+- `GET / POST /api/calendar/ical-feeds` and `PATCH / DELETE /api/calendar/ical-feeds/[id]`: management of `.ics` subscriptions (validating `http://` or `https://` URLs).
 
-### 3. UI en `src/app/calendar/page.tsx` (`"use client"`)
-Inspirada en **Skylight Calendar**:
-- **Cabecera:** selector de vista (`Semana` por defecto en iPad | `Día` | `Mes`), navegación `< Anterior` / `Hoy` / `Siguiente >`, filtro rápido por chips de miembros (`Todos`, `Gon`, `Pareja`, `Neo`), y botón **`+ Nuevo evento`**.
-- **Vista Semana:** 7 columnas limpias con tarjetas de eventos coloreadas según el miembro asignado (o color del feed iCal).
-- **Vista Mes:** cuadrícula clásica 7×5/6 con chips de eventos por día y detalle al tocar un día.
-- **Vista Día:** lista cronológica amplia ideal para revisar la agenda de hoy.
-- **Modal de crear/editar evento local:** título, fecha inicio/fin, toggle "Todo el día", selector de miembro, ubicación y notas. Los eventos `source === "ical"` abren un modal de solo lectura con el nombre del calendario de origen.
+### 3. UI in `src/app/calendar/page.tsx` (`"use client"`)
+Inspired by **Skylight Calendar**:
+- **Header:** view selector (`Week` by default on iPad | `Day` | `Month`), navigation `< Previous` / `Today` / `Next >`, quick filter by member chips (`All`, `Gon`, `Partner`, `Neo`), and **`+ New event`** button.
+- **Week View:** 7 clean columns with event cards colored by assigned member (or iCal feed color).
+- **Month View:** classic 7×5/6 grid with event chips per day and details when tapping a day.
+- **Day View:** spacious chronological list ideal for reviewing today's schedule.
+- **Create/edit local event modal:** title, start/end date, "All day" toggle, member selector, location, and notes. Events with `source === "ical"` open a read-only modal showing the source calendar name.
 
 ### 4. Tests (`src/lib/__tests__/ical-parser.test.ts`)
-- Testear `parseIcsEvents` con un string `.ics` de prueba que incluya un evento de todo el día (`VALUE=DATE`), un evento con hora UTC (`Z`) y líneas dobladas.
+- Test `parseIcsEvents` with a sample `.ics` string that includes an all-day event (`VALUE=DATE`), a UTC timed event (`Z`), and folded lines.
 
-## Criterios de aceptación
-- [ ] Crear, editar y borrar eventos locales funciona y se muestra en `/` (`UpcomingEventsCard`).
-- [ ] El parser `.ics` pasa todos los tests unitarios y tolera feeds inválidos sin romper `/calendar`.
-- [ ] Las vistas Semana, Día y Mes son claras y táctiles en iPad.
-- [ ] `npm run build` y `npm test` pasan.
+## Acceptance Criteria
+- [ ] Creating, editing, and deleting local events works and displays on `/` (`UpcomingEventsCard`).
+- [ ] The `.ics` parser passes all unit tests and tolerates invalid feeds without breaking `/calendar`.
+- [ ] Week, Day, and Month views are clear and touch-friendly on iPad.
+- [ ] `npm run build` and `npm test` pass.
 
-## Verificación
+## Verification
 ```bash
 npm run build && npm test
 ```

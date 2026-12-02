@@ -1,12 +1,12 @@
-# Tarea 08: Recetario, Importador URL y Modo Cocina (`/recipes`, estilo Mealie)
+# Task 08: Recipe Book, URL Importer, and Cooking Mode (`/recipes`, Mealie Style)
 
-## Objetivo
-Construir el recetario doméstico con creación/edición manual, importación automática de recetas desde cualquier URL web mediante `JSON-LD (schema.org/Recipe)`, escalador de raciones y un **Modo Cocina** a pantalla completa para el iPad con texto grande, pasos tachables, Wake Lock y disparo de temporizadores en 1 toque.
+## Objective
+Build the household recipe book with manual creation/editing, automatic recipe importing from any web URL via `JSON-LD (schema.org/Recipe)`, servings scaler, and a full-screen **Cooking Mode** for iPad with large text, checkable steps, Wake Lock, and 1-tap timer triggers.
 
-## Dependencias
-- Tareas 02, 03 y 05 completadas.
+## Dependencies
+- Tasks 02, 03, and 05 completed.
 
-## Archivos a crear / modificar
+## Files to Create / Modify
 - `src/lib/recipe-importer.ts`
 - `src/lib/repos/recipes.ts`
 - `src/app/api/recipes/route.ts`
@@ -16,44 +16,44 @@ Construir el recetario doméstico con creación/edición manual, importación au
 - `src/app/recipes/page.tsx`
 - `src/lib/__tests__/recipe-importer.test.ts`
 
-## Especificación detallada
+## Detailed Specification
 
 ### 1. `src/lib/recipe-importer.ts`
-- Función pura `extractRecipeFromHtml(html: string, sourceUrl: string)`:
-  - Busca etiquetas `<script type="application/ld+json">...</script>` en el HTML.
-  - Parsea el JSON soportando objeto directo, array o `@graph`.
-  - Encuentra el nodo con `@type === "Recipe"` (o array que incluya `"Recipe"`).
-  - Extrae: `title` (`name`), `description`, `image_url`, `prep_minutes` y `cook_minutes` (parser de duración ISO 8601 tipo `PT15M`, `PT1H30M`), `servings` (`recipeYield`), `ingredients` (`recipeIngredient` parseado a `{ name, quantity, unit, aisle }` usando `guessAisle` si existe), y `steps` (`recipeInstructions` soportando strings o `HowToStep[]`, detectando automáticamente menciones como `"15 minutos"` o `"20 min"` para rellenar `timerMinutes`).
-- En `POST /api/recipes/import`: valida que `url` sea `http://` o `https://` (rechaza IPs privadas/localhost por seguridad), hace `fetch` con timeout de 10s y `User-Agent` estándar, y devuelve el borrador parseado para que el usuario lo revise y guarde.
+- Pure function `extractRecipeFromHtml(html: string, sourceUrl: string)`:
+  - Searches for `<script type="application/ld+json">...</script>` tags in the HTML.
+  - Parses JSON supporting direct object, array, or `@graph`.
+  - Finds the node with `@type === "Recipe"` (or an array including `"Recipe"`).
+  - Extracts: `title` (`name`), `description`, `image_url`, `prep_minutes` and `cook_minutes` (ISO 8601 duration parser for formats like `PT15M`, `PT1H30M`), `servings` (`recipeYield`), `ingredients` (`recipeIngredient` parsed into `{ name, quantity, unit, aisle }` using `guessAisle` if available), and `steps` (`recipeInstructions` supporting strings or `HowToStep[]`, automatically detecting mentions like `"15 minutos"` or `"20 min"` to populate `timerMinutes`).
+- In `POST /api/recipes/import`: validates that `url` is `http://` or `https://` (rejects private IPs/localhost for security), fetches with a 10s timeout and standard `User-Agent`, and returns the parsed draft for the user to review and save.
 
-### 2. Repositorio y Endpoints
-- `GET /api/recipes`: soporta filtros `?q=texto`, `?tag=cena`, `?favorite=1`.
-- `POST /api/recipes`: crea receta validando `title`.
-- `GET / PATCH / DELETE /api/recipes/[id]`: detalle, edición, toggle favorito y borrado.
+### 2. Repository and Endpoints
+- `GET /api/recipes`: supports filters `?q=texto`, `?tag=cena`, `?favorite=1`.
+- `POST /api/recipes`: creates recipe validating `title`.
+- `GET / PATCH / DELETE /api/recipes/[id]`: detail, edit, favorite toggle, and delete.
 
 ### 3. `src/components/CookingModeModal.tsx` (`"use client"`)
-Vista a pantalla completa (`fixed inset-0 z-50`) pensada para cocinar con las manos ocupadas en el iPad:
-- Solicita `navigator.wakeLock?.request("screen")` al abrirse (y lo libera al cerrar), mostrando un indicador `"Pantalla encendida"`.
-- **Layout 2 columnas en iPad landscape:**
-  - Izquierda (1/3): **Ingredientes** con selector de raciones (`-` / `2 raciones` / `+`) que recalcula cantidades automáticamente, checkboxes táctiles para ir marcando lo ya usado y botón **"Enviar ingredientes a la compra"** (llama a `POST /api/shopping`).
-  - Derecha (2/3): **Pasos** en tipografía grande (`text-xl lg:text-2xl`), cada paso se puede tocar para marcarlo como completado; si el paso tiene `timerMinutes`, muestra un botón destacado **`⏱️ Poner timer 15 min`** que llama directamente a `addTimer(step.timerMinutes, ...)` de `TimerContext`.
+Full-screen view (`fixed inset-0 z-50`) designed for cooking hands-busy on the iPad:
+- Requests `navigator.wakeLock?.request("screen")` on open (and releases on close), showing a `"Pantalla encendida"` indicator.
+- **2-column layout in iPad landscape:**
+  - Left (1/3): **Ingredients** with servings selector (`-` / `2 raciones` / `+`) that recalculates quantities automatically, touch checkboxes to mark items already used, and button **"Enviar ingredientes a la compra"** (calls `POST /api/shopping`).
+  - Right (2/3): **Steps** in large typography (`text-xl lg:text-2xl`), each step can be tapped to mark completed; if the step has `timerMinutes`, displays a prominent **`⏱️ Poner timer 15 min`** button that directly calls `addTimer(step.timerMinutes, ...)` from `TimerContext`.
 
-### 4. Página `src/app/recipes/page.tsx` (`"use client"`)
-- Buscador grande, filtro de favoritos y chips de etiquetas.
-- Botones destacados: **"+ Nueva receta"** y **"Importar desde URL"** (modal que pega URL -> pre-rellena el formulario de creación).
-- Tarjetas de recetas con tiempo total, raciones, etiquetas, estrella de favorito y botón directo **"Cocinar"**.
-- Si la URL incluye `?cook=<id>`, abrir automáticamente el `CookingModeModal` de esa receta.
+### 4. Page `src/app/recipes/page.tsx` (`"use client"`)
+- Large search bar, favorites filter, and tag chips.
+- Prominent buttons: **"+ Nueva receta"** and **"Importar desde URL"** (modal to paste URL -> pre-fills creation form).
+- Recipe cards with total time, servings, tags, favorite star, and direct **"Cocinar"** button.
+- If the URL includes `?cook=<id>`, automatically open `CookingModeModal` for that recipe.
 
 ### 5. Tests (`src/lib/__tests__/recipe-importer.test.ts`)
-- Testear `extractRecipeFromHtml` con un HTML de prueba que contenga un bloque `JSON-LD` de receta (incluyendo `@graph`, duración `PT1H15M`, ingredientes y detección de `timerMinutes` en pasos).
+- Test `extractRecipeFromHtml` with sample HTML containing a recipe `JSON-LD` block (including `@graph`, `PT1H15M` duration, ingredients, and `timerMinutes` detection in steps).
 
-## Criterios de aceptación
-- [ ] Crear, editar, buscar, marcar favorita y borrar recetas funciona con SQLite.
-- [ ] `extractRecipeFromHtml` pasa los tests unitarios con `JSON-LD`.
-- [ ] El Modo Cocina escala cantidades, marca pasos y lanza temporizadores reales en `TimerContext`.
-- [ ] `npm run build` y `npm test` pasan.
+## Acceptance Criteria
+- [ ] Creating, editing, searching, favoriting, and deleting recipes work with SQLite.
+- [ ] `extractRecipeFromHtml` passes unit tests with `JSON-LD`.
+- [ ] Cooking Mode scales quantities, checks off steps, and launches real timers in `TimerContext`.
+- [ ] `npm run build` and `npm test` pass.
 
-## Verificación
+## Verification
 ```bash
 npm run build && npm test
 ```

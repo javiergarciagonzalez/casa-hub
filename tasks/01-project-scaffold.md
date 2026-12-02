@@ -1,12 +1,12 @@
-# Tarea 01: Scaffold del Proyecto (Stack `moneyz`)
+# Task 01: Project Scaffold (`moneyz` Stack)
 
-## Objetivo
-Inicializar el proyecto Next.js 15 + React 19 + TypeScript + Tailwind CSS 3.4 + Drizzle ORM + `better-sqlite3` + Vitest replicando exactamente el stack y sistema de temas de `moneyz`, con endpoint `/api/health` y configuración PWA para iPad.
+## Objective
+Initialize the Next.js 15 + React 19 + TypeScript + Tailwind CSS 3.4 + Drizzle ORM + `better-sqlite3` + Vitest project replicating the exact stack and theme system of `moneyz`, with a `/api/health` endpoint and PWA configuration for iPad.
 
-## Dependencias
-Ninguna (primera tarea del repositorio).
+## Dependencies
+None (first task in the repository).
 
-## Archivos a crear / modificar
+## Files to Create / Modify
 - `package.json`
 - `tsconfig.json`
 - `next.config.ts`
@@ -21,10 +21,10 @@ Ninguna (primera tarea del repositorio).
 - `src/app/api/health/route.ts`
 - `src/app/api/health/__tests__/health.test.ts`
 
-## Especificación detallada
+## Detailed Specification
 
 ### 1. `package.json`
-Usar versiones compatibles con `moneyz`:
+Use versions compatible with `moneyz`:
 - `dependencies`:
   - `next`: `^15.1.7`
   - `react`: `^19.0.0`
@@ -44,7 +44,7 @@ Usar versiones compatibles con `moneyz`:
   - `postcss`: `^8.4.49`
   - `autoprefixer`: `^10.4.20`
   - `vitest`: `^3.0.5`
-  - `happy-dom`: `^17.0.0` (o `^20.0.0`)
+  - `happy-dom`: `^17.0.0` (or `^20.0.0`)
   - `@testing-library/react`: `^16.3.0`
   - `@testing-library/jest-dom`: `^6.6.3`
 - `scripts`:
@@ -54,9 +54,9 @@ Usar versiones compatibles con `moneyz`:
   - `"test": "vitest run"`
   - `"test:watch": "vitest"`
 
-Ejecutar `npm install` tras crear `package.json`.
+Run `npm install` after creating `package.json`.
 
-### 2. Configuraciones
+### 2. Configurations
 - `next.config.ts`:
   ```ts
   import type { NextConfig } from "next";
@@ -66,34 +66,34 @@ Ejecutar `npm install` tras crear `package.json`.
   };
   export default nextConfig;
   ```
-- `tailwind.config.ts`: `darkMode: "class"`, `content` apuntando a `./src/**/*.{js,ts,jsx,tsx,mdx}`.
-- `tsconfig.json`: configuración estándar Next.js 15 con path alias `"@/*": ["./src/*"]`.
-- `vitest.config.ts`: entorno `node` por defecto (con alias `@` -> `./src`).
-- `.gitignore`: ignorar `node_modules/`, `.next/`, `data/`, `*.db`, `*.db-wal`, `*.db-shm`, `.env`, `.env.local`.
+- `tailwind.config.ts`: `darkMode: "class"`, `content` pointing to `./src/**/*.{js,ts,jsx,tsx,mdx}`.
+- `tsconfig.json`: standard Next.js 15 configuration with path alias `"@/*": ["./src/*"]`.
+- `vitest.config.ts`: `node` environment by default (with alias `@` -> `./src`).
+- `.gitignore`: ignore `node_modules/`, `.next/`, `data/`, `*.db`, `*.db-wal`, `*.db-shm`, `.env`, `.env.local`.
 
 ### 3. `src/app/globals.css`
-Implementar el sistema visual de `DESIGN_SYSTEM.md`:
-- Variables `:root` (`--background: #fafaf9`, `--foreground: #1c1917`).
-- Clases utilitarias `.num-tabular` y `.no-scrollbar`.
+Implement the visual system from `DESIGN_SYSTEM.md`:
+- `:root` variables (`--background: #fafaf9`, `--foreground: #1c1917`).
+- Utility classes `.num-tabular` and `.no-scrollbar`.
 - `button, a { touch-action: manipulation; }`.
-- Bloque completo `html.dark` con la paleta azul marino profundo de `moneyz`:
-  - Fondo `#060b19`, tarjetas `#0f1b33`, secundarias `#0a1326`, pills `#162647`, bordes `#1e3358`, CTA `#B6EADA` con texto `#060b19`.
+- Full `html.dark` block with the deep navy-blue palette from `moneyz`:
+  - Background `#060b19`, cards `#0f1b33`, secondary surfaces `#0a1326`, pills `#162647`, borders `#1e3358`, CTA `#B6EADA` with text `#060b19`.
 
-### 4. `public/manifest.json` y `src/app/layout.tsx`
-- `manifest.json` con `name: "CasaHub"`, `short_name: "CasaHub"`, `display: "standalone"`, `start_url: "/"`, `background_color: "#060b19"`, `theme_color: "#060b19"`.
-- `layout.tsx` con `lang="es"`, metadatos `appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "CasaHub" }` y `viewport: { width: "device-width", initialScale: 1, viewportFit: "cover" }`.
+### 4. `public/manifest.json` and `src/app/layout.tsx`
+- `manifest.json` with `name: "CasaHub"`, `short_name: "CasaHub"`, `display: "standalone"`, `start_url: "/"`, `background_color: "#060b19"`, `theme_color: "#060b19"`.
+- `layout.tsx` with `lang="es"`, metadata `appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "CasaHub" }` and `viewport: { width: "device-width", initialScale: 1, viewportFit: "cover" }`.
 
 ### 5. `src/app/api/health/route.ts`
-- `GET` devuelve `200` con `{ status: "ok", app: "casa-hub", timestamp: new Date().toISOString() }`.
-- Crear un test básico en `src/app/api/health/__tests__/health.test.ts` que invoque `GET()` y verifique `status === 200` y `body.status === "ok"`.
+- `GET` returns `200` with `{ status: "ok", app: "casa-hub", timestamp: new Date().toISOString() }`.
+- Create a basic test in `src/app/api/health/__tests__/health.test.ts` that invokes `GET()` and verifies `status === 200` and `body.status === "ok"`.
 
-## Criterios de aceptación
-- [ ] `npm install` instala todas las dependencias sin errores.
-- [ ] `npm run build` compila en modo `standalone` sin errores de TypeScript.
-- [ ] `npm test` ejecuta y pasa el test de `/api/health`.
-- [ ] `public/manifest.json` es JSON válido.
+## Acceptance Criteria
+- [ ] `npm install` installs all dependencies without errors.
+- [ ] `npm run build` compiles in `standalone` mode without TypeScript errors.
+- [ ] `npm test` runs and passes the `/api/health` test.
+- [ ] `public/manifest.json` is valid JSON.
 
-## Verificación
+## Verification
 ```bash
 npm install && npm run build && npm test
 ```

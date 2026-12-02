@@ -1,36 +1,36 @@
-# Guía de Despliegue de CasaHub en NAS y Configuración en iPad
+# CasaHub NAS Deployment & iPad Setup Guide
 
-## 1. Preparación de Directorios en el NAS
+## 1. Prepare Directories on the NAS
 
-El contenedor se ejecuta con el usuario no-root `nextjs` (`UID 1001`, `GID 1001`). Crea el directorio persistente de SQLite en `/GonData`:
+The container runs as the non-root user `nextjs` (`UID 1001`, `GID 1001`). Create the persistent SQLite directory under `/GonData`:
 
 ```bash
 sudo mkdir -p /GonData/casa-hub/db
 sudo chown -R 1001:1001 /GonData/casa-hub/db
 ```
 
-## 2. Despliegue con Docker Compose
+## 2. Deploy with Docker Compose
 
-En `/home/gon/services/casa-hub`:
+In `/home/gon/services/casa-hub`:
 
 ```bash
 cp .env.example .env
 docker compose up -d --build
 ```
 
-## 3. Verificación
+## 3. Verification
 
-Comprueba que el servidor responde y la base de datos SQLite está conectada:
+Verify that the server responds and the SQLite database is connected:
 
 ```bash
 wget -qO- http://127.0.0.1:3070/api/health
 ```
 
-Respuesta esperada: `{"status":"ok","app":"casa-hub","db":"connected",...}`
+Expected response: `{"status":"ok","app":"casa-hub","db":"connected",...}`
 
-## 4. Instalación en el iPad de la Cocina (PWA)
+## 4. Kitchen iPad Installation (PWA)
 
-1. Abre **Safari** en el iPad y entra en: `http://192.168.1.100:3070`
-2. Pulsa el icono **Compartir** y selecciona **"Añadir a pantalla de inicio"**.
-3. Abre CasaHub desde el icono del escritorio para disfrutarlo a pantalla completa sin barras de Safari.
-4. *(Opcional)* Activa **Acceso Guiado** en Ajustes de iPadOS si vas a dejar el iPad fijado en la cocina.
+1. Open **Safari** on the iPad and navigate to: `http://192.168.1.100:3070`
+2. Tap the **Share** icon and select **"Add to Home Screen"**.
+3. Open CasaHub from the home screen icon to run it full-screen without Safari toolbars.
+4. *(Optional)* Enable **Guided Access** in iPadOS Settings if the iPad stays mounted in the kitchen.

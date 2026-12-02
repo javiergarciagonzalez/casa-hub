@@ -1,74 +1,74 @@
-# DESIGN_SYSTEM.md — Guía Visual e Interfaz iPad-First (`casa-hub`)
+# DESIGN_SYSTEM.md — Visual Guide & iPad-First UI (`casa-hub`)
 
-CasaHub hereda el lenguaje visual limpio de **`moneyz`** (Modo Claro en piedra/blanco y Modo Oscuro en azul marino profundo) adaptado para **lectura a distancia en la cocina** y **uso 100% táctil en iPad**.
-
----
-
-## 1. Paleta de Colores (Idéntica a `moneyz`)
-
-### Modo Claro (`light`, por defecto de día)
-- **Fondo principal:** `#fafaf9` (`bg-stone-50`)
-- **Tarjetas y paneles:** `#ffffff` (`bg-white`) con borde `border-stone-200/80` y sombra sutil `shadow-sm`
-- **Superficies secundarias:** `bg-slate-50` / `bg-stone-100`
-- **Texto principal:** `#1c1917` (`text-stone-900`)
-- **Texto secundario:** `text-stone-500` / `text-slate-600`
-- **Botón CTA primario:** `bg-stone-900 text-white`
-
-### Modo Oscuro (`html.dark`, automático de noche en la cocina)
-Configurado en `src/app/globals.css` con overrides `html.dark`:
-- **Fondo principal:** `#060b19` (Midnight Navy)
-- **Tarjetas / Modales / Cabecera:** `#0f1b33` (Deep Navy)
-- **Superficies anidadas:** `#0a1326`
-- **Pills / botones secundarios:** `#162647`
-- **Bordes:** `#1e3358`
-- **Acento secundario:** `#5B8FB9` (Steel Blue)
-- **Botón CTA primario:** `#B6EADA` (Mint Aqua) con texto `#060b19`
-- **Texto principal:** `#f4fbf9`, secundario `#9bb3cc`
-
-> **Regla crítica:** Nunca uses fondos pastel claros (`bg-amber-50`, `bg-rose-50`, `bg-emerald-50`) sin añadir su correspondiente versión oscura (`dark:bg-amber-950/40 dark:text-amber-200` o regla en `globals.css`).
+CasaHub inherits the clean visual language of **`moneyz`** (Light Mode in stone/white and Dark Mode in deep navy blue) adapted for **distance reading in the kitchen** and **100% touch usage on iPad**.
 
 ---
 
-## 2. Ergonomía iPad (Landscape & Portrait)
+## 1. Color Palette (Identical to `moneyz`)
 
-El dispositivo principal es un **iPad en la encimera o pared de la cocina**:
+### Light Mode (`light`, default during daytime)
+- **Main background:** `#fafaf9` (`bg-stone-50`)
+- **Cards & panels:** `#ffffff` (`bg-white`) with `border-stone-200/80` border and subtle `shadow-sm`
+- **Secondary surfaces:** `bg-slate-50` / `bg-stone-100`
+- **Primary text:** `#1c1917` (`text-stone-900`)
+- **Secondary text:** `text-stone-500` / `text-slate-600`
+- **Primary CTA button:** `bg-stone-900 text-white`
+
+### Dark Mode (`html.dark`, automatic at night in the kitchen)
+Configured in `src/app/globals.css` with `html.dark` overrides:
+- **Main background:** `#060b19` (Midnight Navy)
+- **Cards / Modals / Header:** `#0f1b33` (Deep Navy)
+- **Nested surfaces:** `#0a1326`
+- **Pills / secondary buttons:** `#162647`
+- **Borders:** `#1e3358`
+- **Secondary accent:** `#5B8FB9` (Steel Blue)
+- **Primary CTA button:** `#B6EADA` (Mint Aqua) with `#060b19` text
+- **Primary text:** `#f4fbf9`, secondary `#9bb3cc`
+
+> **Critical rule:** Never use light pastel backgrounds (`bg-amber-50`, `bg-rose-50`, `bg-emerald-50`) without adding their dark-mode counterpart (`dark:bg-amber-950/40 dark:text-amber-200` or a rule in `globals.css`).
+
+---
+
+## 2. iPad Ergonomics (Landscape & Portrait)
+
+The primary device is an **iPad on the kitchen counter or wall**:
 
 - **iPad Landscape (`>= 1024px`, `lg:`):**
-  - **Rail de navegación lateral fijo a la izquierda (`w-20` / `80px`):** iconos grandes con etiqueta corta debajo (`Inicio`, `Compra`, `Recetas`, `Menú`, `Despensa`, `Agenda`, `Tareas`, `Notas`, `Ajustes`).
-  - **Barra superior compacta (`h-16`):** reloj en vivo + fecha, pill de tiempo actual, pill de temporizadores activos (abre drawer de timers), selector de tema (Sol/Luna) y botón de Modo Reposo.
-  - **Contenido principal:** Bento Grid de 12 columnas con scroll vertical suave y padding generoso (`p-5 lg:p-6`).
-- **iPad Portrait y Móvil (`< 1024px`):**
-  - **Barra inferior fija (`h-16` + `env(safe-area-inset-bottom)`):** 5 accesos principales (`Inicio`, `Compra`, `Menú`, `Tareas`, `Más`) con menú/hoja para el resto de secciones.
-- **Objetivos táctiles (Touch Targets):**
-  - Todo elemento interactivo: mínimo `48px × 48px` (`min-h-[48px]`).
-  - Checkboxes en Lista de la Compra y Tareas: toda la fila debe ser clicable, no solo el cuadradito.
-  - Botones de `+` / `-` en Despensa y Escalador de Recetas: `w-12 h-12 rounded-xl`.
-- **Legibilidad a distancia:**
-  - Reloj principal: `text-5xl lg:text-6xl font-bold num-tabular`.
-  - Títulos de tarjetas: `text-lg font-semibold`.
-  - Texto de ingredientes y pasos en **Modo Cocina**: `text-xl lg:text-2xl leading-relaxed`.
-  - Usar `.num-tabular` (`font-variant-numeric: tabular-nums`) en relojes, temporizadores, temperaturas y cantidades.
+  - **Fixed left navigation rail (`w-20` / `80px`):** large icons with short labels below (`Inicio`, `Compra`, `Recetas`, `Menú`, `Despensa`, `Agenda`, `Tareas`, `Notas`, `Ajustes`).
+  - **Compact top bar (`h-16`):** live clock + date, current weather pill, active timers pill (opens timers drawer), theme toggle (Sun/Moon), and Ambient Mode button.
+  - **Main content:** 12-column Bento Grid with smooth vertical scroll and generous padding (`p-5 lg:p-6`).
+- **iPad Portrait & Mobile (`< 1024px`):**
+  - **Fixed bottom bar (`h-16` + `env(safe-area-inset-bottom)`):** 5 primary shortcuts (`Inicio`, `Compra`, `Menú`, `Tareas`, `Más`) with a menu/sheet for the remaining sections.
+- **Touch Targets:**
+  - Every interactive element: minimum `48px × 48px` (`min-h-[48px]`).
+  - Checkboxes in Shopping List and Chores: the entire row must be clickable, not just the checkbox square.
+  - `+` / `-` buttons in Pantry and Recipe Scaler: `w-12 h-12 rounded-xl`.
+- **Distance Readability:**
+  - Main clock: `text-5xl lg:text-6xl font-bold num-tabular`.
+  - Card titles: `text-lg font-semibold`.
+  - Ingredients and steps in **Cooking Mode**: `text-xl lg:text-2xl leading-relaxed`.
+  - Use `.num-tabular` (`font-variant-numeric: tabular-nums`) on clocks, timers, temperatures, and quantities.
 
 ---
 
-## 3. Paleta de Miembros y Estados
+## 3. Member & Status Palette
 
-- **Colores sugeridos de miembros:**
-  - Gon: `#3b82f6` (Azul)
-  - Pareja: `#10b981` (Esmeralda)
-  - Neo 🐶: `#f59e0b` (Ámbar)
-  - Toda la casa: `#64748b` (Pizarra)
-- **Estados de caducidad (Despensa):**
-  - Caducado o hoy: rojo (`bg-rose-500/15 text-rose-700 dark:text-rose-300`)
-  - 1–3 días: ámbar (`bg-amber-500/15 text-amber-700 dark:text-amber-300`)
-  - > 3 días: verde/neutro (`bg-emerald-500/15 text-emerald-700 dark:text-emerald-300`)
+- **Suggested member colors:**
+  - Gon: `#3b82f6` (Blue)
+  - Pareja: `#10b981` (Emerald)
+  - Neo 🐶: `#f59e0b` (Amber)
+  - Toda la casa: `#64748b` (Slate)
+- **Expiry statuses (Pantry):**
+  - Expired or today: red (`bg-rose-500/15 text-rose-700 dark:text-rose-300`)
+  - 1–3 days: amber (`bg-amber-500/15 text-amber-700 dark:text-amber-300`)
+  - > 3 days: green/neutral (`bg-emerald-500/15 text-emerald-700 dark:text-emerald-300`)
 
 ---
 
-## 4. Detalles PWA para Safari en iPadOS
+## 4. PWA Details for iPadOS Safari
 
-- `public/manifest.json` con `display: "standalone"`, `orientation: "any"`, `background_color: "#060b19"`, `theme_color: "#060b19"`.
-- En `src/app/layout.tsx`:
+- `public/manifest.json` with `display: "standalone"`, `orientation: "any"`, `background_color: "#060b19"`, `theme_color: "#060b19"`.
+- In `src/app/layout.tsx`:
   - `appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "CasaHub" }`
   - `viewport: { width: "device-width", initialScale: 1, viewportFit: "cover" }`
-- `touch-action: manipulation` en botones para eliminar el retraso de 300ms en Safari iOS/iPadOS.
+- `touch-action: manipulation` on buttons to eliminate the 300ms tap delay in iOS/iPadOS Safari.

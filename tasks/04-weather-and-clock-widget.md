@@ -1,56 +1,56 @@
-# Tarea 04: Widget de Tiempo (Open-Meteo) y Reloj de Cocina
+# Task 04: Weather Widget (Open-Meteo) and Kitchen Clock
 
-## Objetivo
-Implementar el endpoint `/api/weather` conectado a Open-Meteo (gratuito, sin API key, con caché en servidor de 15 minutos) y el componente `WeatherClockCard` con reloj grande legible a distancia, fecha en español, temperatura actual y previsión de 5 días.
+## Objective
+Implement the `/api/weather` endpoint connected to Open-Meteo (free, no API key, with 15-minute server-side caching) and the `WeatherClockCard` component with a large clock readable from a distance, Spanish date, current temperature, and 5-day forecast.
 
-## Dependencias
-- Tareas 02 y 03 completadas.
+## Dependencies
+- Tasks 02 and 03 completed.
 
-## Archivos a crear / modificar
+## Files to Create / Modify
 - `src/lib/weather.ts`
 - `src/lib/formatters.ts`
 - `src/app/api/weather/route.ts`
 - `src/components/WeatherClockCard.tsx`
 - `src/lib/__tests__/weather.test.ts`
 
-## Especificación detallada
+## Detailed Specification
 
 ### 1. `src/lib/weather.ts`
-- Función `getWeatherForecast(lat: number, lon: number, locationName: string)`:
-  - Caché en memoria (`Map` o variable de módulo) válida durante **15 minutos** por clave `${lat.toFixed(2)},${lon.toFixed(2)}`.
-  - Consulta a Open-Meteo:
+- Function `getWeatherForecast(lat: number, lon: number, locationName: string)`:
+  - In-memory cache (`Map` or module variable) valid for **15 minutes** keyed by `${lat.toFixed(2)},${lon.toFixed(2)}`.
+  - Request to Open-Meteo:
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5`
-  - Timeout de `8000ms` con `AbortController`.
-  - Mapeo completo de códigos WMO (`mapWmoCode(code: number)`): devuelve `{ label: string (en español), iconName: string }` (ej. `0` -> `"Despejado"` / `"Sun"`, `1-3` -> `"Nublado"` / `"CloudSun"`, `45-48` -> `"Niebla"` / `"CloudFog"`, `51-67` -> `"Lluvia"` / `"CloudRain"`, `71-77` -> `"Nieve"` / `"Snowflake"`, `80-82` -> `"Chubascos"` / `"CloudDrizzle"`, `95-99` -> `"Tormenta"` / `"CloudLightning"`).
-  - Si Open-Meteo falla y existe caché anterior (aunque caducada), devolverla con `stale: true`; si no, devolver `{ unavailable: true }` con status 200 degradado para no romper el dashboard.
+  - `8000ms` timeout using `AbortController`.
+  - Complete WMO code mapping (`mapWmoCode(code: number)`): returns `{ label: string (in Spanish), iconName: string }` (e.g., `0` -> `"Despejado"` / `"Sun"`, `1-3` -> `"Nublado"` / `"CloudSun"`, `45-48` -> `"Niebla"` / `"CloudFog"`, `51-67` -> `"Lluvia"` / `"CloudRain"`, `71-77` -> `"Nieve"` / `"Snowflake"`, `80-82` -> `"Chubascos"` / `"CloudDrizzle"`, `95-99` -> `"Tormenta"` / `"CloudLightning"`).
+  - If Open-Meteo fails and a previous cache entry exists (even if expired), return it with `stale: true`; otherwise, return `{ unavailable: true }` with a graceful 200 status so the dashboard does not break.
 
 ### 2. `src/app/api/weather/route.ts`
-- `GET`: lee `location_lat`, `location_lon`, `location_name` de `settings` (fallback Madrid `40.4168, -3.7038`) y devuelve el JSON de `getWeatherForecast(...)`.
+- `GET`: reads `location_lat`, `location_lon`, `location_name` from `settings` (fallback Madrid `40.4168, -3.7038`) and returns the JSON from `getWeatherForecast(...)`.
 
 ### 3. `src/lib/formatters.ts`
-Helpers reutilizables en español (`es-ES`):
+Reusable helpers in Spanish (`es-ES`):
 - `formatKitchenTime(date: Date)` → `"14:35"`
-- `formatKitchenDate(date: Date)` → `"Domingo, 22 de noviembre"` (primera letra en mayúscula)
+- `formatKitchenDate(date: Date)` → `"Domingo, 22 de noviembre"` (first letter capitalized)
 - `formatShortWeekday(isoDate: string)` → `"Lun"`, `"Mar"`, etc.
-- `getTodayIsoDate()` → `"YYYY-MM-DD"` en hora local.
+- `getTodayIsoDate()` → `"YYYY-MM-DD"` in local time.
 
 ### 4. `src/components/WeatherClockCard.tsx` (`"use client"`)
-- Reloj en vivo que se actualiza cada segundo (mostrando `HH:mm` grande `text-5xl lg:text-6xl font-bold num-tabular` + segundos discretos).
-- Fecha completa en español debajo.
-- Bloque de tiempo actual: icono Lucide grande, temperatura actual (`°C`), sensación térmica, humedad y nombre de la localidad.
-- Tira horizontal con previsión de 5 días: día corto, icono, máx/mín y % de lluvia si > 20%.
-- Botón discreto de refresco manual.
+- Live clock updating every second (displaying large `HH:mm` `text-5xl lg:text-6xl font-bold num-tabular` + subtle seconds).
+- Full date in Spanish underneath.
+- Current weather block: large Lucide icon, current temperature (`°C`), feels-like temperature, humidity, and location name.
+- Horizontal 5-day forecast strip: short day, icon, high/low, and rain % if > 20%.
+- Subtle manual refresh button.
 
 ### 5. Tests (`src/lib/__tests__/weather.test.ts`)
-- Test unitario de `mapWmoCode` para sol, lluvia, tormenta y código desconocido.
-- Test de caché (mocking `global.fetch` para confirmar que 2 llamadas seguidas solo hacen 1 `fetch`).
+- Unit test for `mapWmoCode` covering sun, rain, storm, and unknown code.
+- Cache test (mocking `global.fetch` to confirm 2 consecutive calls only perform 1 `fetch`).
 
-## Criterios de aceptación
-- [ ] `GET /api/weather` devuelve JSON estructurado y tolera fallos de red sin devolver 500.
-- [ ] `WeatherClockCard` muestra reloj en vivo sin warnings de hidratación (`useEffect` para inicializar hora en cliente).
-- [ ] `npm run build` y `npm test` pasan.
+## Acceptance Criteria
+- [ ] `GET /api/weather` returns structured JSON and tolerates network failures without returning 500.
+- [ ] `WeatherClockCard` shows a live clock without hydration warnings (`useEffect` to initialize client time).
+- [ ] `npm run build` and `npm test` pass.
 
-## Verificación
+## Verification
 ```bash
 npm run build && npm test
 ```

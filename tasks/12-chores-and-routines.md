@@ -1,12 +1,12 @@
-# Tarea 12: Tareas, Rutinas del Hogar y Cuidado de Neo (`/chores`, estilo Hearth)
+# Task 12: Chores, Household Routines, and Neo Care (`/chores`, Hearth style)
 
-## Objetivo
-Crear el módulo de rutinas diarias (Mañana, Noche, Semanales, Puntuales) y un bloque destacado de **Cuidado de Neo 🐶** (comida mañana/noche, paseos, medicación), con completado en 1 toque, racha de días consecutivos e historial reciente.
+## Objective
+Create the daily routines module (Morning, Evening, Weekly, One-off) and a featured **Neo Care 🐶** block (morning/evening food, walks, medication), with 1-tap completion, consecutive day streak, and recent history.
 
-## Dependencias
-- Tareas 02 y 03 completadas.
+## Dependencies
+- Tasks 02 and 03 completed.
 
-## Archivos a crear / modificar
+## Files to create / modify
 - `src/lib/repos/chores.ts`
 - `src/app/api/chores/route.ts`
 - `src/app/api/chores/[id]/route.ts`
@@ -14,47 +14,47 @@ Crear el módulo de rutinas diarias (Mañana, Noche, Semanales, Puntuales) y un 
 - `src/app/chores/page.tsx`
 - `src/lib/repos/__tests__/chores.test.ts`
 
-## Especificación detallada
+## Detailed Specification
 
-### 1. Lógica de Completado (`src/lib/repos/chores.ts`)
-- Una tarea se considera **"completada hoy"** (`completed_today`) si `last_completed_at` corresponde a la fecha de hoy (`YYYY-MM-DD`).
-- Para tareas semanales (`category === 'weekly'`), considerar además `completed_this_week` (dentro de los últimos 7 días o misma semana ISO).
+### 1. Completion Logic (`src/lib/repos/chores.ts`)
+- A task is considered **"completed today"** (`completed_today`) if `last_completed_at` matches today's date (`YYYY-MM-DD`).
+- For weekly tasks (`category === 'weekly'`), also consider `completed_this_week` (within the last 7 days or same ISO week).
 - `toggleChoreToday(choreId, memberId?)`:
-  - Si **no** estaba completada hoy:
-    - Actualiza `last_completed_at = nowIso`, `last_completed_by_member_id = memberId`.
-    - Incrementa `streak_count` (+1 si se completó ayer o era 0; reinicia a 1 si rompió la racha).
-    - Inserta registro en `chore_logs`.
-  - Si **sí** estaba completada hoy (deshacer toque accidental):
-    - Borra el último `chore_log` de hoy para esa tarea.
-    - Restaura `last_completed_at` al log anterior (o `NULL`) y decrementa `streak_count` (mínimo `0`).
+  - If it was **not** completed today:
+    - Updates `last_completed_at = nowIso`, `last_completed_by_member_id = memberId`.
+    - Increments `streak_count` (+1 if completed yesterday or was 0; resets to 1 if the streak was broken).
+    - Inserts a record into `chore_logs`.
+  - If it **was** already completed today (undo accidental tap):
+    - Deletes today's latest `chore_log` for that task.
+    - Restores `last_completed_at` to the previous log (or `NULL`) and decrements `streak_count` (minimum `0`).
 
 ### 2. Endpoints
-- `GET /api/chores`: lista tareas activas ordenadas por categoría y `sort_order`, incluyendo `completed_today`, `assigned_member`, `last_completed_by_member` y últimos 10 `recent_logs`.
-- `POST /api/chores`: crea nueva tarea/rutina.
-- `PATCH / DELETE /api/chores/[id]`: edita o archiva/borra tarea.
-- `POST /api/chores/[id]/toggle`: ejecuta `toggleChoreToday` y devuelve la tarea actualizada.
+- `GET /api/chores`: lists active tasks ordered by category and `sort_order`, including `completed_today`, `assigned_member`, `last_completed_by_member`, and the last 10 `recent_logs`.
+- `POST /api/chores`: creates a new task/routine.
+- `PATCH / DELETE /api/chores/[id]`: edits or archives/deletes a task.
+- `POST /api/chores/[id]/toggle`: executes `toggleChoreToday` and returns the updated task.
 
-### 3. UI en `src/app/chores/page.tsx` (`"use client"`)
-Inspirada en **Hearth Display**:
-- **Selector superior "¿Quién está marcando?"** (chips grandes con avatar emoji: `Gon`, `Pareja`) para atribuir rápidamente quién completó la tarea o quién dio de comer a Neo.
-- **Tarjeta destacada "🐶 Cuidado de Neo":** agrupa las tareas `category === 'pet'` con botones gigantes de estado (`Comida mañana`, `Comida noche`, `Paseo`...) mostrando a qué hora y quién lo hizo hoy (evita la clásica pregunta *"¿ya le diste de comer a Neo?"*!).
-- **Columnas/Secciones de Rutinas:**
-  - `🌅 Mañana` (`morning`)
-  - `🌙 Noche` (`evening`)
-  - `🔄 Diarias / Semanales` (`daily`, `weekly`)
-  - `📌 Puntuales` (`once`)
-- Cada tarjeta de tarea muestra: checkbox grande táctil, título, badge de racha (`🔥 5 días`), última vez completada y botón de editar/borrar.
-- **Modal "+ Nueva rutina/tarea"** con selector de categoría, frecuencia, icono y miembro asignado.
+### 3. UI in `src/app/chores/page.tsx` (`"use client"`)
+Inspired by **Hearth Display**:
+- **Top selector "Who is checking off?"** (large chips with emoji avatar: `Gon`, `Partner`) to quickly attribute who completed the task or who fed Neo.
+- **Featured card "🐶 Neo Care":** groups `category === 'pet'` tasks with giant status buttons (`Morning food`, `Evening food`, `Walk`...) showing what time and who did it today (avoids the classic question *"did you already feed Neo?"*!).
+- **Routine Columns/Sections:**
+  - `🌅 Morning` (`morning`)
+  - `🌙 Evening` (`evening`)
+  - `🔄 Daily / Weekly` (`daily`, `weekly`)
+  - `📌 One-off` (`once`)
+- Each task card shows: large touch checkbox, title, streak badge (`🔥 5 days`), last completed time, and edit/delete button.
+- **"+ New routine/task" modal** with category, frequency, icon, and assigned member selectors.
 
 ### 4. Tests (`src/lib/repos/__tests__/chores.test.ts`)
-- Testear `toggleChoreToday` (marcar completada -> suma racha y crea log; volver a pulsar mismo día -> deshace limpiamente).
+- Test `toggleChoreToday` (mark completed -> increments streak and creates log; tap again same day -> cleanly undoes).
 
-## Criterios de aceptación
-- [ ] Marcar y desmarcar tareas en 1 toque funciona tanto desde `/chores` como desde `/` (`TodayChoresCard`).
-- [ ] El bloque de Neo muestra claramente la hora y persona del último check de hoy.
-- [ ] `npm run build` y `npm test` pasan.
+## Acceptance Criteria
+- [ ] Checking and unchecking tasks in 1 tap works both from `/chores` and from `/` (`TodayChoresCard`).
+- [ ] Neo's block clearly displays the time and person of today's latest check.
+- [ ] `npm run build` and `npm test` pass.
 
-## Verificación
+## Verification
 ```bash
 npm run build && npm test
 ```

@@ -1,34 +1,34 @@
-# Tarea 16: Dockerización y Despliegue en NAS (Red Privada + iPad)
+# Task 16: Dockerization and NAS Deployment (Private Network + iPad)
 
-## Objetivo
-Empaquetar CasaHub en Docker replicando exactamente el patrón multi-stage standalone de `moneyz`, dejar listo `docker-compose.yml` para el NAS (`192.168.1.100:3070`) con persistencia en `/GonData/casa-hub/db/casahub.db` y documentar la guía rápida de acceso desde el iPad.
+## Objective
+Package CasaHub in Docker replicating the exact multi-stage standalone pattern of `moneyz`, prepare `docker-compose.yml` for the NAS (`192.168.1.100:3070`) with persistence in `/GonData/casa-hub/db/casahub.db`, and document the quick access guide from the iPad.
 
-## Dependencias
-- Tarea 15 completada.
+## Dependencies
+- Task 15 completed.
 
-## Archivos a crear / modificar
+## Files to create / modify
 - `Dockerfile`
 - `.dockerignore`
 - `docker-compose.yml`
 - `.env.example`
 - `DEPLOY.md`
 
-## Especificación detallada
+## Detailed Specification
 
-### 1. `Dockerfile` (Patrón idéntico a `moneyz`)
-- 4 etapas sobre `node:22-alpine`:
-  1. `base`: `apk add --no-cache libc6-compat python3 make g++` (necesario para `better-sqlite3`).
+### 1. `Dockerfile` (Pattern identical to `moneyz`)
+- 4 stages on `node:22-alpine`:
+  1. `base`: `apk add --no-cache libc6-compat python3 make g++` (required for `better-sqlite3`).
   2. `deps`: `COPY package.json package-lock.json* ./` + `RUN npm install`.
-  3. `builder`: copia `node_modules` y código, `NEXT_TELEMETRY_DISABLED=1`, `RUN npm run build`.
+  3. `builder`: copies `node_modules` and source code, `NEXT_TELEMETRY_DISABLED=1`, `RUN npm run build`.
   4. `runner`:
      - `ENV NODE_ENV=production PORT=3000 HOSTNAME="0.0.0.0" DATABASE_PATH=/app/data/casahub.db`
-     - Usuario no-root `nextjs:nodejs` (UID/GID `1001`).
+     - Non-root user `nextjs:nodejs` (UID/GID `1001`).
      - `mkdir -p /app/data && chown -R nextjs:nodejs /app/data`
-     - Copia `public`, `.next/standalone` y `.next/static`.
+     - Copies `public`, `.next/standalone`, and `.next/static`.
      - `EXPOSE 3000`, `VOLUME ["/app/data"]`, `CMD ["node", "server.js"]`.
 
 ### 2. `.dockerignore`
-Ignorar `node_modules`, `.next`, `.git`, `data`, `*.db*`, `.env*`, `coverage`.
+Ignore `node_modules`, `.next`, `.git`, `data`, `*.db*`, `.env*`, `coverage`.
 
 ### 3. `docker-compose.yml`
 ```yaml
@@ -72,20 +72,20 @@ CASAHUB_DATA_PATH=/GonData/casa-hub/db
 ```
 
 ### 5. `DEPLOY.md`
-Documentar brevemente:
-- Cómo desplegar en `/home/gon/services/casa-hub` (creando `/GonData/casa-hub/db` con propietario `1001:1001` para el usuario `nextjs` del contenedor).
-- Verificación: `wget -qO- http://127.0.0.1:3070/api/health`.
-- Configuración en iPad:
-  1. Abrir Safari en `http://192.168.1.100:3070`.
-  2. **Compartir → Añadir a pantalla de inicio**.
-  3. Opcional: activar **Acceso Guiado** en iPadOS si se va a dejar fijado en la cocina.
+Briefly document:
+- How to deploy in `/home/gon/services/casa-hub` (creating `/GonData/casa-hub/db` owned by `1001:1001` for the container's `nextjs` user).
+- Verification: `wget -qO- http://127.0.0.1:3070/api/health`.
+- iPad setup:
+  1. Open Safari at `http://192.168.1.100:3070`.
+  2. **Share → Add to Home Screen**.
+  3. Optional: enable **Guided Access** in iPadOS if leaving it mounted in the kitchen.
 
-## Criterios de aceptación
-- [ ] `docker build -t casa-hub:test .` termina correctamente sin errores (si Docker está disponible en el entorno).
-- [ ] `Dockerfile`, `docker-compose.yml`, `.env.example` y `DEPLOY.md` siguen exactamente las convenciones del NAS.
-- [ ] `npm run build` y `npm test` pasan.
+## Acceptance Criteria
+- [ ] `docker build -t casa-hub:test .` completes successfully without errors (if Docker is available in the environment).
+- [ ] `Dockerfile`, `docker-compose.yml`, `.env.example`, and `DEPLOY.md` follow the exact NAS conventions.
+- [ ] `npm run build` and `npm test` pass.
 
-## Verificación
+## Verification
 ```bash
 npm run build && npm test && docker build -t casa-hub:test .
 ```

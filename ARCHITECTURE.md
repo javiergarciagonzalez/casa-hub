@@ -1,10 +1,10 @@
-# ARCHITECTURE.md — Arquitectura, Esquema DB y Contratos API (`casa-hub`)
+# ARCHITECTURE.md — Architecture, DB Schema & API Contracts (`casa-hub`)
 
-Este documento es la **fuente única de verdad** para la estructura de carpetas, el esquema de SQLite/Drizzle y los endpoints REST de CasaHub.
+This document is the **single source of truth** for the folder structure, SQLite/Drizzle schema, and REST endpoints of CasaHub.
 
 ---
 
-## 1. Estructura de Directorios
+## 1. Directory Structure
 
 ```text
 /home/gon/casa-hub/
@@ -24,15 +24,15 @@ Este documento es la **fuente única de verdad** para la estructura de carpetas,
 │   ├── app/
 │   │   ├── layout.tsx
 │   │   ├── globals.css
-│   │   ├── page.tsx                    # Dashboard principal "De un vistazo"
-│   │   ├── shopping/page.tsx           # Lista de la compra por pasillos
-│   │   ├── recipes/page.tsx            # Recetario + Importador URL + Modo Cocina
-│   │   ├── meals/page.tsx              # Planificador semanal de comidas
-│   │   ├── pantry/page.tsx             # Despensa, nevera, congelador y caducidades
-│   │   ├── calendar/page.tsx           # Calendario familiar + feeds iCal
-│   │   ├── chores/page.tsx             # Tareas, rutinas y cuidado de mascotas (Neo)
-│   │   ├── notes/page.tsx              # Tablón de notas + Datos útiles de casa
-│   │   ├── settings/page.tsx           # Ajustes, miembros, ubicación, iCal, PIN
+│   │   ├── page.tsx                    # Main "At-a-glance" dashboard
+│   │   ├── shopping/page.tsx           # Shopping list grouped by aisles
+│   │   ├── recipes/page.tsx            # Recipe book + URL importer + Cooking Mode
+│   │   ├── meals/page.tsx              # Weekly meal planner
+│   │   ├── pantry/page.tsx             # Pantry, fridge, freezer & expiry dates
+│   │   ├── calendar/page.tsx           # Family calendar + iCal feeds
+│   │   ├── chores/page.tsx             # Chores, routines & pet care (Neo)
+│   │   ├── notes/page.tsx              # Noticeboard + Useful home info
+│   │   ├── settings/page.tsx           # Settings, members, location, iCal, PIN
 │   │   └── api/
 │   │       ├── health/route.ts
 │   │       ├── dashboard/route.ts
@@ -61,25 +61,25 @@ Este documento es la **fuente única de verdad** para la estructura de carpetas,
 │   │       ├── notes/route.ts
 │   │       └── notes/[id]/route.ts
 │   ├── context/
-│   │   ├── AppContext.tsx              # Tema, modo noche auto, filtro miembro, modo ambiente
-│   │   └── TimerContext.tsx            # Temporizadores globales de cocina + Web Audio + WakeLock
+│   │   ├── AppContext.tsx              # Theme, auto night mode, member filter, ambient mode
+│   │   └── TimerContext.tsx            # Global kitchen timers + Web Audio + WakeLock
 │   ├── components/
-│   │   ├── AppShell.tsx                # Rail lateral iPad landscape + barra inferior portrait + cabecera
-│   │   ├── ActiveTimersBar.tsx         # Barra/drawer global de temporizadores
-│   │   ├── AmbientScreensaver.tsx      # Modo reposo/reloj nocturno para iPad
-│   │   ├── WeatherClockCard.tsx        # Widget de reloj grande + tiempo Open-Meteo
-│   │   ├── CookingModeModal.tsx        # Vista paso a paso a pantalla completa
-│   │   ├── WifiQrCard.tsx              # Tarjeta Wi-Fi con QR SVG puro (sin API externa)
-│   │   └── ui/                         # Primitivos reutilizables (Modal, EmptyState, Badge)
+│   │   ├── AppShell.tsx                # iPad landscape side rail + portrait bottom bar + header
+│   │   ├── ActiveTimersBar.tsx         # Global timers bar/drawer
+│   │   ├── AmbientScreensaver.tsx      # Ambient/night clock mode for iPad
+│   │   ├── WeatherClockCard.tsx        # Large clock widget + Open-Meteo weather
+│   │   ├── CookingModeModal.tsx        # Full-screen step-by-step view
+│   │   ├── WifiQrCard.tsx              # Wi-Fi card with pure-SVG QR (no external API)
+│   │   └── ui/                         # Reusable primitives (Modal, EmptyState, Badge)
 │   ├── db/
-│   │   ├── index.ts                    # Singleton SQLite WAL + CREATE TABLE IF NOT EXISTS + seed
-│   │   ├── schema.ts                   # Tablas Drizzle ORM
+│   │   ├── index.ts                    # SQLite WAL singleton + CREATE TABLE IF NOT EXISTS + seed
+│   │   ├── schema.ts                   # Drizzle ORM tables
 │   │   └── __tests__/db.test.ts
 │   └── lib/
-│       ├── weather.ts                  # Cliente Open-Meteo + caché en memoria (15 min)
-│       ├── ical-parser.ts              # Parser ligero de VEVENT (.ics) sin dependencias pesadas
-│       ├── recipe-importer.ts          # Extractor JSON-LD schema.org/Recipe desde HTML
-│       ├── formatters.ts               # Fechas en español, días de caducidad, duraciones
+│       ├── weather.ts                  # Open-Meteo client + in-memory cache (15 min)
+│       ├── ical-parser.ts              # Lightweight VEVENT (.ics) parser without heavy deps
+│       ├── recipe-importer.ts          # JSON-LD schema.org/Recipe extractor from HTML
+│       ├── formatters.ts               # Spanish date formatters, expiry days, durations
 │       └── repos/
 │           ├── members.ts
 │           ├── settings.ts
@@ -94,172 +94,172 @@ Este documento es la **fuente única de verdad** para la estructura de carpetas,
 
 ---
 
-## 2. Esquema de Base de Datos (SQLite + Drizzle ORM)
+## 2. Database Schema (SQLite + Drizzle ORM)
 
-Archivo: `src/db/schema.ts` y creación idempotente en `src/db/index.ts`.
+File: `src/db/schema.ts` and idempotent creation in `src/db/index.ts`.
 
 ### `settings`
-| Columna | Tipo SQL | Notas |
+| Column | SQL Type | Notes |
 | :--- | :--- | :--- |
-| `key` | `TEXT PRIMARY KEY` | Ej: `location_name`, `location_lat`, `location_lon`, `theme`, `auto_dark_start`, `auto_dark_end`, `ambient_idle_minutes`, `settings_pin`, `wifi_ssid`, `wifi_password`, `wifi_security`, `home_contacts_json`, `trash_schedule_json` |
-| `value` | `TEXT NOT NULL` | Valor serializado (string o JSON) |
+| `key` | `TEXT PRIMARY KEY` | E.g.: `location_name`, `location_lat`, `location_lon`, `theme`, `auto_dark_start`, `auto_dark_end`, `ambient_idle_minutes`, `settings_pin`, `wifi_ssid`, `wifi_password`, `wifi_security`, `home_contacts_json`, `trash_schedule_json` |
+| `value` | `TEXT NOT NULL` | Serialized value (string or JSON) |
 | `updated_at` | `TEXT NOT NULL` | ISO timestamp |
 
-### `members` (Miembros del hogar + mascotas)
-| Columna | Tipo SQL | Notas |
+### `members` (Household members + pets)
+| Column | SQL Type | Notes |
 | :--- | :--- | :--- |
 | `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | |
-| `name` | `TEXT NOT NULL` | Ej: `Gon`, `Pareja`, `Neo` |
-| `avatar_emoji` | `TEXT NOT NULL DEFAULT '🙂'` | Ej: `👨`, `👩`, `🐶` |
-| `color` | `TEXT NOT NULL DEFAULT '#3b82f6'` | Hex para badges y calendario |
-| `is_pet` | `INTEGER NOT NULL DEFAULT 0` | `1` para mascotas (Neo) |
+| `name` | `TEXT NOT NULL` | E.g.: `Gon`, `Pareja`, `Neo` |
+| `avatar_emoji` | `TEXT NOT NULL DEFAULT '🙂'` | E.g.: `👨`, `👩`, `🐶` |
+| `color` | `TEXT NOT NULL DEFAULT '#3b82f6'` | Hex color for badges and calendar |
+| `is_pet` | `INTEGER NOT NULL DEFAULT 0` | `1` for pets (Neo) |
 | `sort_order` | `INTEGER NOT NULL DEFAULT 0` | |
 | `created_at` | `TEXT NOT NULL` | ISO timestamp |
 
-### `shopping_items` (Lista de la compra)
-| Columna | Tipo SQL | Notas |
+### `shopping_items` (Shopping list)
+| Column | SQL Type | Notes |
 | :--- | :--- | :--- |
 | `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | |
-| `name` | `TEXT NOT NULL` | Nombre del producto |
-| `quantity` | `TEXT NOT NULL DEFAULT '1'` | Ej: `2`, `500g`, `1 pack` |
+| `name` | `TEXT NOT NULL` | Item name |
+| `quantity` | `TEXT NOT NULL DEFAULT '1'` | E.g.: `2`, `500g`, `1 pack` |
 | `aisle` | `TEXT NOT NULL DEFAULT 'otros'` | `fruta_verdura`, `carne_pescado`, `lacteos`, `panaderia`, `despensa`, `congelados`, `bebidas`, `limpieza`, `mascota`, `otros` |
-| `is_checked` | `INTEGER NOT NULL DEFAULT 0` | `0` o `1` |
-| `is_staple` | `INTEGER NOT NULL DEFAULT 0` | `1` si aparece en chips de añadido rápido |
-| `added_by_member_id` | `INTEGER REFERENCES members(id) ON DELETE SET NULL` | Opcional |
-| `notes` | `TEXT` | Opcional |
+| `is_checked` | `INTEGER NOT NULL DEFAULT 0` | `0` or `1` |
+| `is_staple` | `INTEGER NOT NULL DEFAULT 0` | `1` if shown in quick-add chips |
+| `added_by_member_id` | `INTEGER REFERENCES members(id) ON DELETE SET NULL` | Optional |
+| `notes` | `TEXT` | Optional |
 | `created_at` | `TEXT NOT NULL` | ISO timestamp |
 | `updated_at` | `TEXT NOT NULL` | ISO timestamp |
 
-### `recipes` (Recetario)
-| Columna | Tipo SQL | Notas |
+### `recipes` (Recipe book)
+| Column | SQL Type | Notes |
 | :--- | :--- | :--- |
 | `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | |
 | `title` | `TEXT NOT NULL` | |
 | `description` | `TEXT` | |
-| `image_url` | `TEXT` | URL opcional o vacío |
-| `source_url` | `TEXT` | URL original si se importó |
+| `image_url` | `TEXT` | Optional URL or empty |
+| `source_url` | `TEXT` | Original URL if imported |
 | `prep_minutes` | `INTEGER NOT NULL DEFAULT 15` | |
 | `cook_minutes` | `INTEGER NOT NULL DEFAULT 20` | |
-| `servings` | `INTEGER NOT NULL DEFAULT 2` | Raciones base |
-| `tags_json` | `TEXT NOT NULL DEFAULT '[]'` | JSON array de strings (`["rápida", "cena", "saludable"]`) |
-| `ingredients_json` | `TEXT NOT NULL DEFAULT '[]'` | JSON array de `{ name: string, quantity: number \| null, unit: string, aisle: string }` |
-| `steps_json` | `TEXT NOT NULL DEFAULT '[]'` | JSON array de `{ text: string, timerMinutes?: number }` |
-| `is_favorite` | `INTEGER NOT NULL DEFAULT 0` | `0` o `1` |
+| `servings` | `INTEGER NOT NULL DEFAULT 2` | Base servings |
+| `tags_json` | `TEXT NOT NULL DEFAULT '[]'` | JSON array of strings (`["rápida", "cena", "saludable"]`) |
+| `ingredients_json` | `TEXT NOT NULL DEFAULT '[]'` | JSON array of `{ name: string, quantity: number \| null, unit: string, aisle: string }` |
+| `steps_json` | `TEXT NOT NULL DEFAULT '[]'` | JSON array of `{ text: string, timerMinutes?: number }` |
+| `is_favorite` | `INTEGER NOT NULL DEFAULT 0` | `0` or `1` |
 | `created_at` | `TEXT NOT NULL` | ISO timestamp |
 | `updated_at` | `TEXT NOT NULL` | ISO timestamp |
 
-### `meal_plans` (Planificador semanal de comidas)
-| Columna | Tipo SQL | Notas |
+### `meal_plans` (Weekly meal planner)
+| Column | SQL Type | Notes |
 | :--- | :--- | :--- |
 | `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | |
-| `plan_date` | `TEXT NOT NULL` | Formato `YYYY-MM-DD` |
+| `plan_date` | `TEXT NOT NULL` | Format `YYYY-MM-DD` |
 | `meal_slot` | `TEXT NOT NULL` | `breakfast` \| `lunch` \| `dinner` \| `snack` |
-| `recipe_id` | `INTEGER REFERENCES recipes(id) ON DELETE SET NULL` | Opcional si es texto libre |
-| `custom_title` | `TEXT` | Ej: "Sobras de lentejas" o "Pizza casera" |
+| `recipe_id` | `INTEGER REFERENCES recipes(id) ON DELETE SET NULL` | Optional if free text |
+| `custom_title` | `TEXT` | E.g.: "Sobras de lentejas" or "Pizza casera" |
 | `servings` | `INTEGER NOT NULL DEFAULT 2` | |
 | `notes` | `TEXT` | |
 | `created_at` | `TEXT NOT NULL` | ISO timestamp |
 
-*(Índice único recomendado o lógica upsert en `(plan_date, meal_slot)`).*
+*(Recommended unique index or upsert logic on `(plan_date, meal_slot)`).*
 
-### `pantry_items` (Despensa / Nevera / Congelador)
-| Columna | Tipo SQL | Notas |
+### `pantry_items` (Pantry / Fridge / Freezer)
+| Column | SQL Type | Notes |
 | :--- | :--- | :--- |
 | `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | |
 | `name` | `TEXT NOT NULL` | |
 | `location` | `TEXT NOT NULL DEFAULT 'pantry'` | `fridge` \| `freezer` \| `pantry` |
-| `quantity` | `REAL NOT NULL DEFAULT 1` | Número para +/- rápido |
+| `quantity` | `REAL NOT NULL DEFAULT 1` | Number for quick +/- |
 | `unit` | `TEXT NOT NULL DEFAULT 'ud'` | `ud`, `g`, `kg`, `L`, `pack` |
-| `expiry_date` | `TEXT` | Formato `YYYY-MM-DD` o `NULL` |
-| `aisle` | `TEXT NOT NULL DEFAULT 'despensa'` | Para enviar a lista de compra |
+| `expiry_date` | `TEXT` | Format `YYYY-MM-DD` or `NULL` |
+| `aisle` | `TEXT NOT NULL DEFAULT 'despensa'` | Used when sending to shopping list |
 | `notes` | `TEXT` | |
 | `updated_at` | `TEXT NOT NULL` | ISO timestamp |
 
-### `calendar_events` (Eventos locales del hogar)
-| Columna | Tipo SQL | Notas |
+### `calendar_events` (Local household events)
+| Column | SQL Type | Notes |
 | :--- | :--- | :--- |
 | `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | |
 | `title` | `TEXT NOT NULL` | |
-| `start_at` | `TEXT NOT NULL` | ISO string (`YYYY-MM-DDTHH:mm:ss` o `YYYY-MM-DD`) |
-| `end_at` | `TEXT` | ISO string opcional |
-| `all_day` | `INTEGER NOT NULL DEFAULT 0` | `0` o `1` |
+| `start_at` | `TEXT NOT NULL` | ISO string (`YYYY-MM-DDTHH:mm:ss` or `YYYY-MM-DD`) |
+| `end_at` | `TEXT` | Optional ISO string |
+| `all_day` | `INTEGER NOT NULL DEFAULT 0` | `0` or `1` |
 | `member_id` | `INTEGER REFERENCES members(id) ON DELETE SET NULL` | `NULL` = Toda la casa |
 | `location` | `TEXT` | |
 | `notes` | `TEXT` | |
 | `created_at` | `TEXT NOT NULL` | ISO timestamp |
 
-### `ical_feeds` (Suscripciones externas solo lectura)
-| Columna | Tipo SQL | Notas |
+### `ical_feeds` (Read-only external subscriptions)
+| Column | SQL Type | Notes |
 | :--- | :--- | :--- |
 | `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | |
-| `name` | `TEXT NOT NULL` | Ej: `Google Gon`, `iCloud Casa` |
-| `url` | `TEXT NOT NULL` | URL `.ics` privada |
+| `name` | `TEXT NOT NULL` | E.g.: `Google Gon`, `iCloud Casa` |
+| `url` | `TEXT NOT NULL` | Private `.ics` URL |
 | `color` | `TEXT NOT NULL DEFAULT '#10b981'` | |
 | `member_id` | `INTEGER REFERENCES members(id) ON DELETE SET NULL` | |
 | `is_enabled` | `INTEGER NOT NULL DEFAULT 1` | |
 | `last_synced_at` | `TEXT` | |
 | `last_error` | `TEXT` | |
 
-### `chores` (Tareas y rutinas del hogar)
-| Columna | Tipo SQL | Notas |
+### `chores` (Household chores and routines)
+| Column | SQL Type | Notes |
 | :--- | :--- | :--- |
 | `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | |
-| `title` | `TEXT NOT NULL` | Ej: `Paseo mañana Neo`, `Poner lavavajillas` |
+| `title` | `TEXT NOT NULL` | E.g.: `Paseo mañana Neo`, `Poner lavavajillas` |
 | `category` | `TEXT NOT NULL DEFAULT 'daily'` | `morning` \| `evening` \| `daily` \| `weekly` \| `pet` \| `once` |
 | `assigned_member_id` | `INTEGER REFERENCES members(id) ON DELETE SET NULL` | |
-| `frequency_days` | `INTEGER` | `1` diaria, `7` semanal, `NULL` puntual |
-| `icon` | `TEXT NOT NULL DEFAULT 'CheckCircle2'` | Nombre de icono `lucide-react` |
+| `frequency_days` | `INTEGER` | `1` daily, `7` weekly, `NULL` one-off |
+| `icon` | `TEXT NOT NULL DEFAULT 'CheckCircle2'` | `lucide-react` icon name |
 | `last_completed_at` | `TEXT` | ISO timestamp |
 | `last_completed_by_member_id` | `INTEGER REFERENCES members(id) ON DELETE SET NULL` | |
 | `streak_count` | `INTEGER NOT NULL DEFAULT 0` | |
 | `is_active` | `INTEGER NOT NULL DEFAULT 1` | |
 | `sort_order` | `INTEGER NOT NULL DEFAULT 0` | |
 
-### `chore_logs` (Historial de completado)
-| Columna | Tipo SQL | Notas |
+### `chore_logs` (Completion history)
+| Column | SQL Type | Notes |
 | :--- | :--- | :--- |
 | `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | |
 | `chore_id` | `INTEGER NOT NULL REFERENCES chores(id) ON DELETE CASCADE` | |
 | `completed_by_member_id` | `INTEGER REFERENCES members(id) ON DELETE SET NULL` | |
 | `completed_at` | `TEXT NOT NULL` | ISO timestamp |
 
-### `notes` (Tablón de notas / post-its)
-| Columna | Tipo SQL | Notas |
+### `notes` (Noticeboard / sticky notes)
+| Column | SQL Type | Notes |
 | :--- | :--- | :--- |
 | `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | |
 | `title` | `TEXT NOT NULL` | |
-| `content` | `TEXT NOT NULL DEFAULT ''` | Texto o checklist markdown simple |
+| `content` | `TEXT NOT NULL DEFAULT ''` | Plain text or simple markdown checklist |
 | `color` | `TEXT NOT NULL DEFAULT 'amber'` | `amber` \| `sky` \| `emerald` \| `rose` \| `slate` |
-| `is_pinned` | `INTEGER NOT NULL DEFAULT 0` | `1` = aparece en el dashboard principal |
+| `is_pinned` | `INTEGER NOT NULL DEFAULT 0` | `1` = shown on main dashboard |
 | `author_member_id` | `INTEGER REFERENCES members(id) ON DELETE SET NULL` | |
 | `updated_at` | `TEXT NOT NULL` | ISO timestamp |
 
 ---
 
-## 3. Contratos REST API
+## 3. REST API Contracts
 
-Todas las respuestas siguen el formato JSON limpio con códigos HTTP estándar (`200`, `201`, `400`, `404`, `500`).
+All responses follow a clean JSON format with standard HTTP status codes (`200`, `201`, `400`, `404`, `500`).
 
 - `GET /api/health` → `{ status: "ok", timestamp: string, db: "connected" }`
-- `GET /api/dashboard` → Resumen agregado para `/` (menú de hoy, eventos próximos 48h, tareas pendientes de hoy, conteo/top compra, alertas de caducidad despensa ≤3 días, notas fijadas).
-- `GET /api/weather` → Tiempo actual + previsión 5 días (Open-Meteo, caché 15 min).
-- `GET / PATCH /api/settings` → Lee o actualiza pares clave/valor de `settings`.
-- `GET / POST /api/members` y `PATCH / DELETE /api/members/[id]`
+- `GET /api/dashboard` → Aggregated summary for `/` (today's menu, upcoming 48h events, today's pending chores, shopping count/top items, pantry expiry alerts ≤3 days, pinned notes).
+- `GET /api/weather` → Current weather + 5-day forecast (Open-Meteo, 15 min cache).
+- `GET / PATCH /api/settings` → Read or update key/value pairs in `settings`.
+- `GET / POST /api/members` and `PATCH / DELETE /api/members/[id]`
 - `GET / POST /api/shopping`, `PATCH / DELETE /api/shopping/[id]`, `POST /api/shopping/clear-checked`
-- `GET / POST /api/recipes`, `GET / PATCH / DELETE /api/recipes/[id]`, `POST /api/recipes/import` (`{ url }` → receta parseada sin guardar o guardada)
-- `GET / POST /api/meals?start=YYYY-MM-DD&end=YYYY-MM-DD`, `DELETE /api/meals/[id]`, `POST /api/meals/to-shopping` (`{ start, end }` → añade ingredientes de las recetas planificadas a `shopping_items`)
+- `GET / POST /api/recipes`, `GET / PATCH / DELETE /api/recipes/[id]`, `POST /api/recipes/import` (`{ url }` → parsed recipe unsaved or saved)
+- `GET / POST /api/meals?start=YYYY-MM-DD&end=YYYY-MM-DD`, `DELETE /api/meals/[id]`, `POST /api/meals/to-shopping` (`{ start, end }` → adds ingredients from planned recipes to `shopping_items`)
 - `GET / POST /api/pantry`, `PATCH / DELETE /api/pantry/[id]`
-- `GET / POST /api/calendar/events?start=...&end=...` (combina eventos locales + feeds iCal activos), `PATCH / DELETE /api/calendar/events/[id]`
+- `GET / POST /api/calendar/events?start=...&end=...` (combines local events + enabled iCal feeds), `PATCH / DELETE /api/calendar/events/[id]`
 - `GET / POST /api/calendar/ical-feeds`, `PATCH / DELETE /api/calendar/ical-feeds/[id]`
 - `GET / POST /api/chores`, `PATCH / DELETE /api/chores/[id]`, `POST /api/chores/[id]/toggle` (`{ memberId?: number }`)
 - `GET / POST /api/notes`, `PATCH / DELETE /api/notes/[id]`
 
 ---
 
-## 4. Despliegue en NAS (Red Privada)
+## 4. NAS Deployment (Private Network)
 
-- **Repositorio desarrollo:** `/home/gon/casa-hub`
-- **Repositorio producción:** `/home/gon/services/casa-hub`
-- **Puerto host:** `3070` → `3000` interno (`http://192.168.1.100:3070`)
-- **Base de datos persistente:** `/GonData/casa-hub/db/casahub.db` montado en `/app/data/casahub.db`
-- **Red Docker:** `services_network` (external), lista por si en el futuro se expone tras Caddy en un subdominio local.
+- **Development repository:** `/home/gon/casa-hub`
+- **Production repository:** `/home/gon/services/casa-hub`
+- **Host port:** `3070` → `3000` internal (`http://192.168.1.100:3070`)
+- **Persistent database:** `/GonData/casa-hub/db/casahub.db` mounted at `/app/data/casahub.db`
+- **Docker network:** `services_network` (external), ready in case it is later exposed behind Caddy on a local subdomain.

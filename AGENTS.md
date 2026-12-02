@@ -1,37 +1,37 @@
-# AGENTS.md — Instrucciones para Agentes de Implementación (`casa-hub`)
+# AGENTS.md — Implementation Agent Guidelines (`casa-hub`)
 
-Este documento define las **reglas estrictas** que cualquier agente o modelo (especialmente modelos rápidos/sencillos) debe seguir al ejecutar las tareas de [`tasks/`](./tasks/).
+This document defines the **strict rules** that any agent or model (especially fast/lightweight models) must follow when executing tasks in [`tasks/`](./tasks/).
 
 ---
 
-## 1. Protocolo de Ejecución de una Tarea
+## 1. Task Execution Protocol
 
-Antes de escribir una sola línea de código:
+Before writing a single line of code:
 
-1. **Lee el archivo de tu tarea** en `tasks/XX-*.md`.
-2. **Consulta `ARCHITECTURE.md`** para confirmar nombres exactos de tablas, columnas, rutas API y rutas de ficheros. **NO inventes nombres de columnas ni rutas distintas.**
-3. **Consulta `DESIGN_SYSTEM.md`** para colores, tamaños táctiles (`min-h-[48px]`), modo claro y modo oscuro (`html.dark`).
-4. **Implementa únicamente el alcance de la tarea actual.** No adelantes tareas futuras ni refactorices archivos no relacionados.
-5. **Verifica obligatoriamente antes de terminar:**
+1. **Read your task file** in `tasks/XX-*.md`.
+2. **Check `ARCHITECTURE.md`** to confirm exact table names, column names, API routes, and file paths. **DO NOT invent different column names or routes.**
+3. **Check `DESIGN_SYSTEM.md`** for colors, touch target sizes (`min-h-[48px]`), light mode, and dark mode (`html.dark`).
+4. **Implement only the scope of the current task.** Do not jump ahead to future tasks or refactor unrelated files.
+5. **Always verify before finishing:**
    ```bash
    npm run build
    npm test
    ```
-   *(A partir de la Tarea 01, ambos comandos deben terminar con código de salida `0` sin errores de TypeScript ni tests rotos).*
-6. **Actualiza el progreso:** marca la tarea como completada `[x]` en `TASKS_INDEX.md`.
-7. **Commit limpio en `main`:**
+   *(Starting from Task 01, both commands must exit with code `0` with no TypeScript errors or failing tests).*
+6. **Update progress:** mark the task as completed `[x]` in `TASKS_INDEX.md`.
+7. **Clean commit on `main`:**
    ```bash
    git add -A
-   git commit -m "feat(task-XX): <resumen breve en español>"
+   git commit -m "feat(task-XX): <brief summary in English>"
    ```
 
 ---
 
-## 2. Reglas Técnicas Obligatorias (Stack `moneyz`)
+## 2. Mandatory Technical Rules (`moneyz` Stack)
 
 ### Next.js 15 & TypeScript
-- Usar **App Router** (`src/app/...`).
-- En rutas dinámicas de Next.js 15 (`src/app/api/.../[id]/route.ts`), recuerda que `params` es una `Promise`:
+- Use **App Router** (`src/app/...`).
+- In Next.js 15 dynamic routes (`src/app/api/.../[id]/route.ts`), remember that `params` is a `Promise`:
   ```ts
   export async function PATCH(
     req: Request,
@@ -41,34 +41,34 @@ Antes de escribir una sola línea de código:
     ...
   }
   ```
-- Configurar `next.config.ts` con `output: "standalone"` y `serverExternalPackages: ["better-sqlite3"]`.
-- No usar `any` innecesarios; mantener TypeScript estricto limpio para que `npm run build` pase siempre.
+- Configure `next.config.ts` with `output: "standalone"` and `serverExternalPackages: ["better-sqlite3"]`.
+- Avoid unnecessary `any`; keep strict TypeScript clean so `npm run build` always passes.
 
-### Base de Datos (SQLite + Drizzle ORM)
-- La base de datos se inicializa en `src/db/index.ts` usando un singleton en `globalThis` (igual que `moneyz`), con:
+### Database (SQLite + Drizzle ORM)
+- The database is initialized in `src/db/index.ts` using a `globalThis` singleton (same as `moneyz`), with:
   - `PRAGMA journal_mode = WAL;`
   - `PRAGMA busy_timeout = 5000;`
   - `PRAGMA foreign_keys = ON;`
-- **NUNCA** borrar la base de datos existente. Toda tabla nueva se crea con `CREATE TABLE IF NOT EXISTS ...` y cualquier columna añadida posteriormente con `ALTER TABLE ...` dentro de un `try/catch`.
-- Todas las consultas de escritura/lectura deben pasar por `src/lib/repos/*.ts` usando Drizzle ORM o sentencias parametrizadas. Nunca concatenar input de usuario en SQL.
-- Para tests unitarios que usen SQLite, usar una base de datos en memoria (`":memory:"`) o un archivo temporal en `/tmp/casahub-test-*.db` limpiado al finalizar.
+- **NEVER** delete the existing database. Any new table is created with `CREATE TABLE IF NOT EXISTS ...` and any later column addition uses `ALTER TABLE ...` inside a `try/catch`.
+- All read/write queries must go through `src/lib/repos/*.ts` using Drizzle ORM or parameterized statements. Never concatenate user input into SQL.
+- For unit tests using SQLite, use an in-memory database (`":memory:"`) or a temporary file under `/tmp/casahub-test-*.db` cleaned up on teardown.
 
-### UI & Ergonomía iPad
-- **Táctil primero:** todo botón, checkbox o elemento clicable debe tener un área mínima de `48px × 48px` (`min-h-[48px] min-w-[48px]`).
-- **Sin acciones exclusivas de `:hover`:** en un iPad no hay ratón. Acciones como editar o borrar deben ser siempre visibles o accesibles mediante un toque/modal.
-- **Modo Claro y Modo Oscuro:** usar las clases base de `stone-*` / `white` / `slate-*` compatibles con el sistema `html.dark` de `src/app/globals.css` (heredado de `moneyz`). Evitar colores pastel sin contraste en modo oscuro.
-- **Idioma de la interfaz:** 100% en **español** claro y natural.
+### UI & iPad Ergonomics
+- **Touch-first:** every button, checkbox, or clickable element must have a minimum hit area of `48px × 48px` (`min-h-[48px] min-w-[48px]`).
+- **No `:hover`-only actions:** there is no mouse on an iPad. Actions like edit or delete must always be visible or accessible via tap/modal.
+- **Light & Dark Mode:** use base `stone-*` / `white` / `slate-*` classes compatible with the `html.dark` system in `src/app/globals.css` (inherited from `moneyz`). Avoid low-contrast pastel colors in dark mode.
+- **UI Language:** 100% clear, natural **Spanish** (for household users).
 
-### Seguridad y Red Privada
-- La aplicación está pensada para ejecutarse exclusivamente en red privada doméstica (`192.168.1.100:3070`). No requiere pantalla de login para el uso diario en la cocina.
-- Opcionalmente soporta un PIN numérico de 4 dígitos para proteger `/settings` (implementado en la Tarea 14).
-- Las llamadas a servicios externos (Open-Meteo para el tiempo, feeds iCal `.ics`, importador de recetas por URL) se hacen **siempre desde Route Handlers del servidor** (`/api/...`), nunca directamente desde el navegador (evitando problemas de CORS) y validando que la URL sea `http://` o `https://`.
+### Security & Private Network
+- The app is designed to run exclusively on a private home network (`192.168.1.100:3070`). It does not require a login screen for daily kitchen use.
+- Optionally supports a 4-digit numeric PIN to protect `/settings` (implemented in Task 14).
+- Calls to external services (Open-Meteo for weather, `.ics` iCal feeds, recipe URL importer) are **always made from server Route Handlers** (`/api/...`), never directly from the browser (avoiding CORS issues) and validating that the URL uses `http://` or `https://`.
 
 ---
 
-## 3. Qué NO Hacer
+## 3. What NOT to Do
 
-- **NO** añadas librerías externas pesadas sin que la tarea lo pida explícitamente. El stack está deliberadamente acotado.
-- **NO** modifiques ni toques archivos fuera de `/home/gon/casa-hub` (especialmente nunca tocar `/GonData`, `/home/gon/moneyz`, ni otros servicios del NAS).
-- **NO** dejes `TODO` críticos ni datos hardcodeados en la UI cuando la tarea especifica conexión con `/api/...` y SQLite.
-- **NO** hagas commit si `npm run build` o `npm test` fallan.
+- **DO NOT** add heavy external libraries unless explicitly requested by the task. The stack is intentionally lean.
+- **DO NOT** modify or touch files outside `/home/gon/casa-hub` (especially never touch `/GonData`, `/home/gon/moneyz`, or other NAS services).
+- **DO NOT** leave critical `TODO`s or hardcoded UI data when the task specifies `/api/...` and SQLite integration.
+- **DO NOT** commit if `npm run build` or `npm test` fails.

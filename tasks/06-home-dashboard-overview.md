@@ -1,12 +1,12 @@
-# Tarea 06: Dashboard Principal "De un Vistazo" (`/`)
+# Task 06: Main "At a Glance" Dashboard (`/`)
 
-## Objetivo
-Construir el endpoint agregado `GET /api/dashboard` y la pantalla principal (`/`) en formato Bento Grid estilo **DAKboard + Skylight**, mostrando de un vistazo todo lo importante del día en la cocina del iPad.
+## Objective
+Build the aggregated `GET /api/dashboard` endpoint and the main screen (`/`) in a **DAKboard + Skylight**-style Bento Grid layout, showing at a glance everything important for the day in the kitchen on the iPad.
 
-## Dependencias
-- Tareas 02, 03, 04 y 05 completadas.
+## Dependencies
+- Tasks 02, 03, 04, and 05 completed.
 
-## Archivos a crear / modificar
+## Files to Create / Modify
 - `src/app/api/dashboard/route.ts`
 - `src/app/page.tsx`
 - `src/components/dashboard/TodayMealsCard.tsx`
@@ -16,42 +16,42 @@ Construir el endpoint agregado `GET /api/dashboard` y la pantalla principal (`/`
 - `src/components/dashboard/PinnedNotesCard.tsx`
 - `src/components/dashboard/ExpiryAlertBanner.tsx`
 
-## Especificación detallada
+## Detailed Specification
 
 ### 1. `GET /api/dashboard`
-Consulta SQLite en una sola petición rápida y devuelve:
+Queries SQLite in a single fast request and returns:
 ```ts
 {
   today: string, // YYYY-MM-DD
   todayMeals: Array<{ id, meal_slot, title, recipe_id, servings }>,
-  upcomingEvents: Array<{ id, title, start_at, all_day, member_name, member_color }>, // próximos 2 días (locales)
+  upcomingEvents: Array<{ id, title, start_at, all_day, member_name, member_color }>, // next 2 days (local)
   todayChores: Array<{ id, title, category, icon, completed_today: boolean, assigned_member_name, assigned_member_color }>,
   shopping: { pendingCount: number, previewItems: Array<{ id, name, quantity, aisle }> },
-  expiringSoon: Array<{ id, name, location, expiry_date, days_left: number }>, // <= 3 días
+  expiringSoon: Array<{ id, name, location, expiry_date, days_left: number }>, // <= 3 days
   pinnedNotes: Array<{ id, title, content, color }>
 }
 ```
-> **Nota:** `completed_today` se calcula comprobando si `last_completed_at` empieza por `today` (`YYYY-MM-DD`).
+> **Note:** `completed_today` is computed by checking whether `last_completed_at` starts with `today` (`YYYY-MM-DD`).
 
-### 2. Layout Bento Grid en `src/app/page.tsx` (`"use client"`)
-Diseñado para llenar la pantalla de un iPad horizontal (`grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5`) sin sentirse recargado:
-- **Banner condicional superior (`col-span-full`):** `ExpiryAlertBanner` — solo aparece si `expiringSoon.length > 0` (ej. `"⚠️ 2 productos caducan pronto: Leche (mañana), Pechuga (hoy)"`, enlace a `/pantry`).
-- **Fila 1:**
-  - `xl:col-span-7`: `WeatherClockCard` (Reloj grande + Tiempo + Previsión 5 días).
-  - `xl:col-span-5`: `TodayMealsCard` (Desayuno / Comida / Cena de hoy; si un hueco está vacío, botón rápido para ir a `/meals`; si tiene receta, botón directo para abrir `/recipes?cook=<id>`).
-- **Fila 2:**
-  - `xl:col-span-4`: `TodayChoresCard` (Tareas/rutinas del día + bloque destacado de **Neo 🐶** si hay tareas `category === 'pet'`, con **check en 1 toque** llamando a `POST /api/chores/[id]/toggle` — si la Tarea 12 aún no existe, el componente maneja graciosamente o la Tarea 06 ya incluye el toggle básico o un enlace; **mejor:** hacer que `TodayChoresCard` llame a `/api/chores/[id]/toggle` cuando exista y refresque `/api/dashboard`).
-  - `xl:col-span-4`: `UpcomingEventsCard` (Eventos de hoy y mañana con punto de color por miembro + enlace a `/calendar`).
-  - `xl:col-span-4`: `ShoppingSummaryCard` (Contador de pendientes + top 5 productos + enlace a `/shopping`) y debajo `PinnedNotesCard` (Notas fijadas estilo post-it + enlace a `/notes`).
-- **Auto-refresco suave:** refrescar `/api/dashboard` cada 2 minutos y al volver el foco a la ventana (`visibilitychange`).
+### 2. Bento Grid Layout in `src/app/page.tsx` (`"use client"`)
+Designed to fill a landscape iPad screen (`grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5`) without feeling crowded:
+- **Top conditional banner (`col-span-full`):** `ExpiryAlertBanner` — only appears if `expiringSoon.length > 0` (e.g., `"⚠️ 2 productos caducan pronto: Leche (mañana), Pechuga (hoy)"`, link to `/pantry`).
+- **Row 1:**
+  - `xl:col-span-7`: `WeatherClockCard` (Large clock + Weather + 5-day forecast).
+  - `xl:col-span-5`: `TodayMealsCard` (Today's Breakfast / Lunch / Dinner; if a slot is empty, quick button to go to `/meals`; if it has a recipe, direct button to open `/recipes?cook=<id>`).
+- **Row 2:**
+  - `xl:col-span-4`: `TodayChoresCard` (Daily chores/routines + highlighted **Neo 🐶** block if there are `category === 'pet'` chores, with **1-tap check** calling `POST /api/chores/[id]/toggle` — if Task 12 does not exist yet, the component handles it gracefully or Task 06 already includes the basic toggle or a link; **better:** have `TodayChoresCard` call `/api/chores/[id]/toggle` when available and refresh `/api/dashboard`).
+  - `xl:col-span-4`: `UpcomingEventsCard` (Today and tomorrow's events with member color dot + link to `/calendar`).
+  - `xl:col-span-4`: `ShoppingSummaryCard` (Pending count + top 5 items + link to `/shopping`) and below it `PinnedNotesCard` (Post-it style pinned notes + link to `/notes`).
+- **Soft auto-refresh:** refresh `/api/dashboard` every 2 minutes and when window focus returns (`visibilitychange`).
 
-## Criterios de aceptación
-- [ ] `/` renderiza limpio con los datos semilla recién arrancada la app.
-- [ ] Todos los enlaces a sub-páginas (`/meals`, `/shopping`, `/calendar`, `/chores`, `/pantry`, `/notes`) funcionan.
-- [ ] En Modo Oscuro todas las tarjetas mantienen contraste alto y estética Deep Navy.
-- [ ] `npm run build` y `npm test` pasan.
+## Acceptance Criteria
+- [ ] `/` renders cleanly with the seed data right after starting the app.
+- [ ] All links to sub-pages (`/meals`, `/shopping`, `/calendar`, `/chores`, `/pantry`, `/notes`) work.
+- [ ] In Dark Mode, all cards maintain high contrast and the Deep Navy aesthetic.
+- [ ] `npm run build` and `npm test` pass.
 
-## Verificación
+## Verification
 ```bash
 npm run build && npm test
 ```

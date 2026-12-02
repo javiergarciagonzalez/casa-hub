@@ -1,49 +1,49 @@
-# Tarea 14: Ajustes (`/settings`) y Modo Ambiente / Salvapantallas iPad
+# Task 14: Settings (`/settings`) and iPad Ambient Mode / Screensaver
 
-## Objetivo
-Construir la página completa de configuración de CasaHub (miembros del hogar, ubicación del tiempo, feeds iCal, horario de modo noche automático, Wi-Fi y PIN opcional de 4 dígitos) e implementar el **Modo Ambiente / Salvapantallas** que tras X minutos de inactividad atenúa la pantalla del iPad mostrando un reloj nocturno elegante, temperatura y próximo evento.
+## Objective
+Build the full CasaHub configuration page (household members, weather location, iCal feeds, automatic night mode schedule, Wi-Fi, and optional 4-digit PIN) and implement the **Ambient Mode / Screensaver**, which dims the iPad screen after X minutes of inactivity to display an elegant night clock, temperature, and upcoming event.
 
-## Dependencias
-- Tareas 03, 04 y 11 completadas.
+## Dependencies
+- Tasks 03, 04, and 11 completed.
 
-## Archivos a crear / modificar
+## Files to create / modify
 - `src/components/AmbientScreensaver.tsx`
-- `src/components/AppShell.tsx` *(montar `AmbientScreensaver` y detector de inactividad)*
+- `src/components/AppShell.tsx` *(mount `AmbientScreensaver` and inactivity detector)*
 - `src/app/settings/page.tsx`
 
-## Especificación detallada
+## Detailed Specification
 
 ### 1. `src/components/AmbientScreensaver.tsx` (`"use client"`)
-Inspirado en **DAKboard / StandBy de Apple**:
-- Se activa manualmente al pulsar el botón "Modo Ambiente" en la cabecera de `AppShell`, o automáticamente tras `ambient_idle_minutes` minutos sin interacción (`pointerdown`, `keydown`, `touchstart`) si `ambient_idle_minutes > 0`.
+Inspired by **DAKboard / Apple StandBy**:
+- Activates manually when pressing the "Ambient Mode" button in the `AppShell` header, or automatically after `ambient_idle_minutes` minutes without interaction (`pointerdown`, `keydown`, `touchstart`) if `ambient_idle_minutes > 0`.
 - Overlay `fixed inset-0 z-[100] bg-[#03060f] text-white`:
-  - Reloj gigante centrado (`text-7xl md:text-9xl font-bold num-tabular`) con brillo suave por la noche.
-  - Fecha en español + temperatura actual e icono del tiempo.
-  - Próxima comida de hoy o próximo evento en una línea discreta inferior.
-  - Desplazamiento sutil cada 2 minutos (±8px) para evitar quemado de pantalla en OLED/iPad.
-  - **Tocar en cualquier punto** sale inmediatamente del modo ambiente.
+  - Giant centered clock (`text-7xl md:text-9xl font-bold num-tabular`) with soft brightness at night.
+  - Date in Spanish + current temperature and weather icon.
+  - Today's next meal or next event on a subtle bottom line.
+  - Subtle pixel shift every 2 minutes (±8px) to prevent screen burn-in on OLED/iPad.
+  - **Tapping anywhere** immediately exits ambient mode.
 
-### 2. Página `src/app/settings/page.tsx` (`"use client"`)
-Si existe `settings_pin` configurado (4 dígitos), mostrar un teclado numérico táctil grande antes de desbloquear la edición en `/settings`.
+### 2. Page `src/app/settings/page.tsx` (`"use client"`)
+If a `settings_pin` is configured (4 digits), display a large touch numeric keypad before unlocking editing in `/settings`.
 
-Secciones en tarjetas limpias:
-1. **Miembros del hogar:** listar, añadir, editar nombre/emoji/color/es-mascota y eliminar miembros (`/api/members`).
-2. **Ubicación y Tiempo (Open-Meteo):** nombre de ciudad, latitud, longitud y botón **"Buscar ciudad"** (usa `https://geocoding-api.open-meteo.com/v1/search?name=...&count=5&language=es` desde un pequeño helper o fetch controlado para rellenar lat/lon sin escribir coordenadas a mano).
-3. **Calendarios Externos (iCal `.ics`):** añadir/activar/desactivar/eliminar URLs `.ics` de Google Calendar o Apple iCloud (`/api/calendar/ical-feeds`), mostrando estado de última sincronización o error.
-4. **Pantalla del iPad y Apariencia:**
-   - Selector de tema (`Claro` / `Oscuro`).
-   - Toggle **"Modo oscuro automático por horario"** + horas `auto_dark_start` y `auto_dark_end`.
-   - Selector **"Activar Modo Ambiente tras inactividad"**: `Desactivado`, `5 min`, `10 min`, `15 min`, `30 min`.
-5. **Wi-Fi de invitados:** `wifi_ssid`, `wifi_password`, `wifi_security` (`WPA`, `WEP`, `nopass`).
-6. **Seguridad (PIN opcional para Ajustes):** activar/cambiar/quitar PIN de 4 dígitos (se guarda solo para evitar cambios accidentales en la cocina).
+Sections in clean cards:
+1. **Household members:** list, add, edit name/emoji/color/is-pet, and delete members (`/api/members`).
+2. **Location & Weather (Open-Meteo):** city name, latitude, longitude, and **"Search city"** button (uses `https://geocoding-api.open-meteo.com/v1/search?name=...&count=5&language=es` from a small helper or controlled fetch to populate lat/lon without typing coordinates manually).
+3. **External Calendars (iCal `.ics`):** add/enable/disable/delete `.ics` URLs from Google Calendar or Apple iCloud (`/api/calendar/ical-feeds`), showing last sync status or error.
+4. **iPad Display & Appearance:**
+   - Theme selector (`Light` / `Dark`).
+   - Toggle **"Automatic dark mode by schedule"** + `auto_dark_start` and `auto_dark_end` times.
+   - Selector **"Activate Ambient Mode after inactivity"**: `Off`, `5 min`, `10 min`, `15 min`, `30 min`.
+5. **Guest Wi-Fi:** `wifi_ssid`, `wifi_password`, `wifi_security` (`WPA`, `WEP`, `nopass`).
+6. **Security (optional PIN for Settings):** enable/change/remove 4-digit PIN (stored solely to prevent accidental changes in the kitchen).
 
-## Criterios de aceptación
-- [ ] Todos los ajustes persisten en SQLite (`settings`, `members`, `ical_feeds`) y actualizan `AppContext`.
-- [ ] El Modo Ambiente se activa manualmente y por inactividad, y se cierra con un solo toque.
-- [ ] El PIN opcional bloquea `/settings` con teclado numérico táctil cuando está definido.
-- [ ] `npm run build` y `npm test` pasan.
+## Acceptance Criteria
+- [ ] All settings persist in SQLite (`settings`, `members`, `ical_feeds`) and update `AppContext`.
+- [ ] Ambient Mode activates manually and on inactivity, and closes with a single tap.
+- [ ] The optional PIN locks `/settings` with a touch numeric keypad when set.
+- [ ] `npm run build` and `npm test` pass.
 
-## Verificación
+## Verification
 ```bash
 npm run build && npm test
 ```

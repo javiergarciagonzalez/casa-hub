@@ -1,47 +1,47 @@
-# Tarea 15: Pulido PWA para iPad, Responsive Audit y Tests de Integración
+# Task 15: iPad PWA Polish, Responsive Audit, and Integration Tests
 
-## Objetivo
-Añadir iconos reales para la PWA de iPadOS ("Añadir a pantalla de inicio"), auditar y pulir todos los estados vacíos/carga/error, contraste en Modo Oscuro, ergonomía táctil iPad (landscape y portrait) y escribir una suite de tests de integración end-to-end sobre la capa API/DB.
+## Objective
+Add real icons for the iPadOS PWA ("Add to Home Screen"), audit and polish all empty/loading/error states, Dark Mode contrast, iPad touch ergonomics (landscape and portrait), and write an end-to-end integration test suite over the API/DB layer.
 
-## Dependencias
-- Tareas 01 a 14 completadas.
+## Dependencies
+- Tasks 01 through 14 completed.
 
-## Archivos a crear / modificar
-- `public/icons/icon-192.png` (y/o `icon.svg` + `apple-touch-icon.png`, `icon-512.png`)
-- `public/manifest.json` *(verificar rutas de iconos)*
-- `src/app/layout.tsx` *(verificar `icons`, `appleWebApp`, `themeColor`)*
-- `src/components/ui/EmptyState.tsx` *(si ayuda a unificar estados vacíos)*
+## Files to create / modify
+- `public/icons/icon-192.png` (and/or `icon.svg` + `apple-touch-icon.png`, `icon-512.png`)
+- `public/manifest.json` *(verify icon paths)*
+- `src/app/layout.tsx` *(verify `icons`, `appleWebApp`, `themeColor`)*
+- `src/components/ui/EmptyState.tsx` *(if helpful to unify empty states)*
 - `src/__tests__/integration-flow.test.ts`
-- Ajustes puntuales en páginas/componentes que presenten problemas de contraste o layout en iPad.
+- Targeted fixes in pages/components that have contrast or layout issues on iPad.
 
-## Especificación detallada
+## Detailed Specification
 
-### 1. Iconos PWA para iPad
-- Generar iconos limpios y nítidos en `public/icons/` (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png` 180×180) con un pequeño script Node/SVG o imagen minimalista sobre fondo `#0f1b33` con icono de casa/cocina en `#B6EADA`.
-- Referenciarlos en `public/manifest.json` y en `metadata.icons` de `src/app/layout.tsx`.
+### 1. PWA Icons for iPad
+- Generate clean, crisp icons in `public/icons/` (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png` 180×180) with a small Node/SVG script or minimalist image on a `#0f1b33` background with a house/kitchen icon in `#B6EADA`.
+- Reference them in `public/manifest.json` and in `metadata.icons` in `src/app/layout.tsx`.
 
-### 2. Auditoría de Calidad (Checklist obligatorio)
-Revisar todas las páginas (`/`, `/shopping`, `/recipes`, `/meals`, `/pantry`, `/calendar`, `/chores`, `/notes`, `/settings`):
-- [ ] **Modo Oscuro (`html.dark`):** ningún texto negro sobre fondo oscuro ni fondos pastel sin regla `dark:`.
-- [ ] **Touch targets:** todos los botones principales tienen `min-h-[48px]`.
-- [ ] **Sin scroll horizontal accidental:** verificar `overflow-x-clip` y tablas/grids en `768px` (iPad portrait) y `1024px–1366px` (iPad landscape).
-- [ ] **Feedback visual:** cada acción de guardar/borrar muestra estado de carga o confirmación clara (sin silencios ante error).
+### 2. Quality Audit (Mandatory Checklist)
+Review all pages (`/`, `/shopping`, `/recipes`, `/meals`, `/pantry`, `/calendar`, `/chores`, `/notes`, `/settings`):
+- [ ] **Dark Mode (`html.dark`):** no black text on dark backgrounds and no pastel backgrounds without a `dark:` rule.
+- [ ] **Touch targets:** all primary buttons have `min-h-[48px]`.
+- [ ] **No accidental horizontal scroll:** verify `overflow-x-clip` and tables/grids at `768px` (iPad portrait) and `1024px–1366px` (iPad landscape).
+- [ ] **Visual feedback:** every save/delete action shows a loading state or clear confirmation (no silent errors).
 
-### 3. Tests de Integración (`src/__tests__/integration-flow.test.ts`)
-Usando una base de datos SQLite temporal/en memoria, verificar el flujo completo de usuario:
-1. Inicializar DB + seed.
-2. Crear receta -> planificarla en `meal_plans` para hoy -> enviar sus ingredientes a `shopping_items`.
-3. Verificar que los ingredientes aparecen en `shopping_items` pendientes.
-4. Añadir un producto a `pantry_items` con caducidad en 1 día -> comprobar que aparece como alerta de caducidad próxima.
-5. Completar una tarea de `chores` (ej. Neo) -> comprobar `completed_today === true` y `streak_count >= 1`.
-6. Crear y fijar una nota -> comprobar que aparece primera al listar notas.
+### 3. Integration Tests (`src/__tests__/integration-flow.test.ts`)
+Using a temporary/in-memory SQLite database, verify the full user flow:
+1. Initialize DB + seed.
+2. Create recipe -> schedule it in `meal_plans` for today -> send its ingredients to `shopping_items`.
+3. Verify that the ingredients appear in pending `shopping_items`.
+4. Add an item to `pantry_items` expiring in 1 day -> verify that it appears as an expiring-soon alert.
+5. Complete a task in `chores` (e.g., Neo) -> verify `completed_today === true` and `streak_count >= 1`.
+6. Create and pin a note -> verify that it appears first when listing notes.
 
-## Criterios de aceptación
-- [ ] Iconos PWA presentes y referenciados en `manifest.json` y `layout.tsx`.
-- [ ] Suite completa `npm test` pasa al 100%.
-- [ ] `npm run build` compila limpio sin warnings graves ni errores de tipos.
+## Acceptance Criteria
+- [ ] PWA icons present and referenced in `manifest.json` and `layout.tsx`.
+- [ ] Full `npm test` suite passes 100%.
+- [ ] `npm run build` compiles cleanly with no major warnings or type errors.
 
-## Verificación
+## Verification
 ```bash
 npm run build && npm test
 ```

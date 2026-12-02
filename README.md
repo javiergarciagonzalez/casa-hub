@@ -1,47 +1,47 @@
-# CasaHub (`casa-hub`) — Dashboard Doméstico y de Cocina para iPad
+# CasaHub (`casa-hub`) — Home & Kitchen Dashboard for iPad
 
-**CasaHub** es una aplicación web autoalojada diseñada específicamente para usarse en un **iPad en la cocina** (y accesible desde cualquier dispositivo de casa por red privada, ej. `http://192.168.1.100:3070`).
+**CasaHub** is a self-hosted web application designed specifically for an **iPad in the kitchen** (and accessible from any device on your private home network, e.g. `http://192.168.1.100:3070`).
 
-Centraliza la gestión diaria del hogar inspirándose en las mejores aplicaciones del mercado:
+It centralizes daily household management, inspired by the best home-dashboard apps:
 
-| Referente | Qué replicamos en CasaHub |
+| Inspiration | What CasaHub Implements |
 | :--- | :--- |
-| **Skylight Calendar** | Calendario familiar codificado por colores, vista semanal/diaria táctil, planificación de comidas y listas compartidas. |
-| **Hearth Display** | Rutinas diarias (mañana/noche), tareas del hogar con check rápido sin fricción y reducción de carga mental. |
-| **DAKboard** | Pantalla principal "de un vistazo" (reloj grande, tiempo local, menú de hoy, próximos eventos) + modo reposo/ambiente. |
-| **Mealie** | Recetario con importador desde URL (`JSON-LD`), escalador de raciones, planificador semanal con envío de ingredientes a la compra en 1 toque y **Modo Cocina** (texto grande, pantalla siempre encendida). |
-| **Bring! / AnyList** | Lista de la compra agrupada por pasillos del supermercado, chips de productos frecuentes y tachado rápido. |
-| **Grocy (Lite)** | Control ligero de despensa/nevera/congelador con alertas visuales de caducidad próxima y paso a lista de compra en 1 toque. |
+| **Skylight Calendar** | Color-coded family calendar, touch-friendly weekly/daily views, meal planning, and shared lists. |
+| **Hearth Display** | Daily routines (morning/night), frictionless one-tap household chores, and reduced mental load. |
+| **DAKboard** | At-a-glance home screen (large clock, local weather, today's menu, upcoming events) + ambient/screensaver mode. |
+| **Mealie** | Recipe book with URL importer (`JSON-LD`), serving scaler, weekly planner with one-tap shopping list export, and **Cooking Mode** (large text, screen wake lock). |
+| **Bring! / AnyList** | Shopping list grouped by supermarket aisles, frequent-item chips, and quick check-off. |
+| **Grocy (Lite)** | Lightweight pantry/fridge/freezer tracker with visual expiry alerts and one-tap move to shopping list. |
 
 ---
 
-## Stack Tecnológico (Idéntico a `moneyz`)
+## Tech Stack (Matches `moneyz`)
 
 - **Framework:** Next.js 15 (App Router, `output: "standalone"`) + React 19 + TypeScript 5.7
-- **Estilos:** Tailwind CSS 3.4 (`darkMode: "class"`) + `lucide-react`
-- **Base de datos:** SQLite embebido (`better-sqlite3`, modo WAL) + Drizzle ORM (`drizzle-orm`)
+- **Styling:** Tailwind CSS 3.4 (`darkMode: "class"`) + `lucide-react`
+- **Database:** Embedded SQLite (`better-sqlite3`, WAL mode) + Drizzle ORM (`drizzle-orm`)
 - **Tests:** Vitest + `@testing-library/react` + `happy-dom`
-- **Despliegue:** Docker (`node:22-alpine` multi-stage) en NAS (`192.168.1.100:3070`) con volumen persistente en `/GonData/casa-hub/db/casahub.db`
+- **Deployment:** Docker (`node:22-alpine` multi-stage) on NAS (`192.168.1.100:3070`) with persistent volume at `/GonData/casa-hub/db/casahub.db`
 
 ---
 
-## Cómo ejecutar este plan con modelos más sencillos
+## How to Execute This Plan with Lightweight Models
 
-Este repositorio está estructurado para que modelos más pequeños/económicos puedan implementar la aplicación completa **tarea a tarea** sin perder el contexto:
+This repository is structured so smaller/cost-efficient models can implement the entire application **task by task** without losing context:
 
-1. **Lee primero los 3 documentos base** (solo lectura, fuente única de verdad):
-   - [`AGENTS.md`](./AGENTS.md) — Reglas obligatorias de ejecución, comandos y restricciones.
-   - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — Estructura de carpetas, esquema exacto de SQLite/Drizzle y contratos de API.
-   - [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) — Sistema de diseño iPad-first, temas Claro/Oscuro y ergonomía táctil.
-2. **Consulta [`TASKS_INDEX.md`](./TASKS_INDEX.md)** para ver la siguiente tarea pendiente `[ ]`.
-3. **Ejecuta UNA sola tarea** leyendo su archivo en `tasks/XX-nombre.md`.
-4. **Valida** con `npm run build` y `npm test`, marca `[x]` en `TASKS_INDEX.md` y haz commit.
+1. **Read the 3 core documents first** (read-only, single source of truth):
+   - [`AGENTS.md`](./AGENTS.md) — Mandatory execution rules, commands, and constraints.
+   - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — Folder structure, exact SQLite/Drizzle schema, and API contracts.
+   - [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) — iPad-first design system, Light/Dark themes, and touch ergonomics.
+2. **Check [`TASKS_INDEX.md`](./TASKS_INDEX.md)** to find the next pending `[ ]` task.
+3. **Execute ONE task at a time** by reading its spec in `tasks/XX-name.md`.
+4. **Validate** with `npm run build` and `npm test`, mark `[x]` in `TASKS_INDEX.md`, and commit.
 
 ---
 
-## Acceso en Red Privada (iPad)
+## Private Network Access (iPad)
 
-Una vez completada la Fase 5 (Tarea 16):
-1. Abre Safari en el iPad y navega a `http://192.168.1.100:3070` (o el dominio local en Caddy).
-2. Pulsa **Compartir → Añadir a pantalla de inicio**.
-3. Al abrir el icono desde el escritorio del iPad, CasaHub se ejecutará a pantalla completa (PWA sin barra de Safari).
+Once Phase 5 (Task 16) is complete:
+1. Open Safari on the iPad and navigate to `http://192.168.1.100:3070` (or your local Caddy domain).
+2. Tap **Share → Add to Home Screen**.
+3. Launching the icon from the iPad home screen opens CasaHub full-screen (PWA without Safari chrome).

@@ -1,70 +1,70 @@
-# TASKS_INDEX.md — Plan Maestro de Tareas (`casa-hub`)
+# TASKS_INDEX.md — Master Task Plan (`casa-hub`)
 
-Lista ordenada de **16 tareas atómicas** diseñadas para ser ejecutadas secuencialmente por modelos más sencillos. Cada tarea tiene su especificación completa en `tasks/XX-*.md`.
+Ordered list of **16 atomic tasks** designed to be executed sequentially by lightweight models. Each task has its full specification in `tasks/XX-*.md`.
 
-> **Regla:** No marques `[x]` hasta que `npm run build` y `npm test` pasen con código `0` y todos los criterios de aceptación de la tarea estén verificados.
+> **Rule:** Do not mark `[x]` until `npm run build` and `npm test` exit with code `0` and all acceptance criteria for the task are verified.
 
 ---
 
-## Fase 1: Base, Stack y Layout iPad
+## Phase 1: Foundation, Stack & iPad Layout
 
-- [x] **Tarea 01** — [`tasks/01-project-scaffold.md`](./tasks/01-project-scaffold.md)
+- [x] **Task 01** — [`tasks/01-project-scaffold.md`](./tasks/01-project-scaffold.md)
   - Scaffold Next.js 15 + React 19 + TS + Tailwind 3.4 + Drizzle + `better-sqlite3` + Vitest + `globals.css` (Light/Dark) + `/api/health` + PWA manifest.
-  - *Dependencias:* Ninguna | *Complejidad:* Baja
-- [x] **Tarea 02** — [`tasks/02-database-schema-and-seed.md`](./tasks/02-database-schema-and-seed.md)
-  - Esquema completo en `src/db/schema.ts`, inicialización WAL idempotente + datos semilla en `src/db/index.ts`, repositorios base (`settings`, `members`) y tests unitarios.
-  - *Dependencias:* Tarea 01 | *Complejidad:* Media
-- [x] **Tarea 03** — [`tasks/03-ipad-shell-and-navigation.md`](./tasks/03-ipad-shell-and-navigation.md)
-  - `AppContext` (tema, modo noche automático, miembro activo, modo ambiente), `AppShell` (rail lateral iPad + barra inferior móvil + cabecera) y páginas placeholder.
-  - *Dependencias:* Tarea 01, 02 | *Complejidad:* Baja-Media
+  - *Dependencies:* None | *Complexity:* Low
+- [x] **Task 02** — [`tasks/02-database-schema-and-seed.md`](./tasks/02-database-schema-and-seed.md)
+  - Full schema in `src/db/schema.ts`, idempotent WAL initialization + seed data in `src/db/index.ts`, base repositories (`settings`, `members`), and unit tests.
+  - *Dependencies:* Task 01 | *Complexity:* Medium
+- [x] **Task 03** — [`tasks/03-ipad-shell-and-navigation.md`](./tasks/03-ipad-shell-and-navigation.md)
+  - `AppContext` (theme, auto dark mode, active member, ambient mode), `AppShell` (iPad side rail + mobile bottom bar + header), and placeholder pages.
+  - *Dependencies:* Task 01, 02 | *Complexity:* Low-Medium
 
-## Fase 2: Widgets del Dashboard Principal (DAKboard + Skylight)
+## Phase 2: Main Dashboard Widgets (DAKboard + Skylight)
 
-- [x] **Tarea 04** — [`tasks/04-weather-and-clock-widget.md`](./tasks/04-weather-and-clock-widget.md)
-  - Cliente Open-Meteo sin API key con caché en servidor (`/api/weather`) + componente `WeatherClockCard` (reloj grande en vivo, fecha en español, tiempo actual y previsión 5 días).
-  - *Dependencias:* Tarea 02, 03 | *Complejidad:* Baja-Media
-- [x] **Tarea 05** — [`tasks/05-kitchen-timers-engine.md`](./tasks/05-kitchen-timers-engine.md)
-  - Motor global de temporizadores de cocina (`TimerContext` con persistencia `localStorage`, alarma sonora Web Audio API, Screen Wake Lock) + barra/drawer accesible desde cualquier pantalla.
-  - *Dependencias:* Tarea 03 | *Complejidad:* Media
-- [x] **Tarea 06** — [`tasks/06-home-dashboard-overview.md`](./tasks/06-home-dashboard-overview.md)
-  - Endpoint agregado `GET /api/dashboard` y Bento Grid principal (`/`) con reloj/tiempo, menú de hoy, agenda 48h, tareas del día, resumen compra, alertas de caducidad y notas fijadas.
-  - *Dependencias:* Tarea 02, 03, 04, 05 | *Complejidad:* Media
+- [x] **Task 04** — [`tasks/04-weather-and-clock-widget.md`](./tasks/04-weather-and-clock-widget.md)
+  - Keyless Open-Meteo client with server cache (`/api/weather`) + `WeatherClockCard` component (large live clock, Spanish date, current weather, and 5-day forecast).
+  - *Dependencies:* Task 02, 03 | *Complexity:* Low-Medium
+- [x] **Task 05** — [`tasks/05-kitchen-timers-engine.md`](./tasks/05-kitchen-timers-engine.md)
+  - Global kitchen timer engine (`TimerContext` with `localStorage` persistence, Web Audio API alarm sound, Screen Wake Lock) + bar/drawer accessible from any screen.
+  - *Dependencies:* Task 03 | *Complexity:* Medium
+- [x] **Task 06** — [`tasks/06-home-dashboard-overview.md`](./tasks/06-home-dashboard-overview.md)
+  - Aggregated `GET /api/dashboard` endpoint and main Bento Grid (`/`) with clock/weather, today's menu, 48h agenda, today's chores, shopping summary, expiry alerts, and pinned notes.
+  - *Dependencies:* Task 02, 03, 04, 05 | *Complexity:* Medium
 
-## Fase 3: Cocina Inteligente (Mealie + Bring! + Grocy Lite)
+## Phase 3: Smart Kitchen (Mealie + Bring! + Grocy Lite)
 
-- [x] **Tarea 07** — [`tasks/07-shopping-list-module.md`](./tasks/07-shopping-list-module.md)
-  - Lista de la compra (`/shopping`) agrupada por pasillos, chips de habituales en 1 toque, tachado rápido, limpiar comprados, API completa y tests.
-  - *Dependencias:* Tarea 02, 03 | *Complejidad:* Baja-Media
-- [x] **Tarea 08** — [`tasks/08-recipes-and-cooking-mode.md`](./tasks/08-recipes-and-cooking-mode.md)
-  - Recetario (`/recipes`), importador de recetas desde URL (`JSON-LD` en `/api/recipes/import`), escalador de raciones y **Modo Cocina** a pantalla completa con Wake Lock y timers integrados.
-  - *Dependencias:* Tarea 02, 03, 05 | *Complejidad:* Media-Alta
-- [x] **Tarea 09** — [`tasks/09-weekly-meal-planner.md`](./tasks/09-weekly-meal-planner.md)
-  - Planificador semanal (`/meals`) Lunes–Domingo (Desayuno/Comida/Cena), asignación de receta o texto libre, copiar semana anterior y botón **"Enviar ingredientes a la lista de compra"**.
-  - *Dependencias:* Tarea 07, 08 | *Complejidad:* Media
-- [x] **Tarea 10** — [`tasks/10-pantry-and-expiry-tracker.md`](./tasks/10-pantry-and-expiry-tracker.md)
-  - Despensa, Nevera y Congelador (`/pantry`) con badges de caducidad próxima, ajuste rápido `+/-` y botón en 1 toque para enviar a la lista de la compra.
-  - *Dependencias:* Tarea 07 | *Complejidad:* Baja-Media
+- [x] **Task 07** — [`tasks/07-shopping-list-module.md`](./tasks/07-shopping-list-module.md)
+  - Shopping list (`/shopping`) grouped by aisles, one-tap frequent-item chips, quick check-off, clear bought items, full API, and tests.
+  - *Dependencies:* Task 02, 03 | *Complexity:* Low-Medium
+- [x] **Task 08** — [`tasks/08-recipes-and-cooking-mode.md`](./tasks/08-recipes-and-cooking-mode.md)
+  - Recipe book (`/recipes`), URL recipe importer (`JSON-LD` at `/api/recipes/import`), serving scaler, and full-screen **Cooking Mode** with Wake Lock and integrated timers.
+  - *Dependencies:* Task 02, 03, 05 | *Complexity:* Medium-High
+- [x] **Task 09** — [`tasks/09-weekly-meal-planner.md`](./tasks/09-weekly-meal-planner.md)
+  - Weekly planner (`/meals`) Monday–Sunday (Breakfast/Lunch/Dinner), recipe or free-text assignment, copy previous week, and **"Send ingredients to shopping list"** button.
+  - *Dependencies:* Task 07, 08 | *Complexity:* Medium
+- [x] **Task 10** — [`tasks/10-pantry-and-expiry-tracker.md`](./tasks/10-pantry-and-expiry-tracker.md)
+  - Pantry, Fridge, and Freezer (`/pantry`) with upcoming expiry badges, quick `+/-` adjustment, and one-tap send to shopping list.
+  - *Dependencies:* Task 07 | *Complexity:* Low-Medium
 
-## Fase 4: Organización del Hogar y Familia (Skylight + Hearth)
+## Phase 4: Home & Family Organization (Skylight + Hearth)
 
-- [x] **Tarea 11** — [`tasks/11-family-calendar-and-ical.md`](./tasks/11-family-calendar-and-ical.md)
-  - Calendario familiar (`/calendar`) con vistas Día/Semana/Mes, eventos por miembro y sincronización de feeds externos `.ics` (Google/Apple iCloud) cacheados en servidor.
-  - *Dependencias:* Tarea 02, 03 | *Complejidad:* Media-Alta
-- [x] **Tarea 12** — [`tasks/12-chores-and-routines.md`](./tasks/12-chores-and-routines.md)
-  - Tareas y rutinas (`/chores`) estilo Hearth Display (Mañana/Noche/Semanal/Mascota Neo 🐶), rachas, historial y completado en 1 toque.
-  - *Dependencias:* Tarea 02, 03 | *Complejidad:* Baja-Media
-- [x] **Tarea 13** — [`tasks/13-noticeboard-and-home-info.md`](./tasks/13-noticeboard-and-home-info.md)
-  - Tablón de notas adhesivas (`/notes`) con fijado al inicio + panel "Datos útiles de casa" (Wi-Fi con QR SVG puro, teléfonos útiles/veterinario, calendario de basuras).
-  - *Dependencias:* Tarea 02, 03 | *Complejidad:* Baja-Media
+- [x] **Task 11** — [`tasks/11-family-calendar-and-ical.md`](./tasks/11-family-calendar-and-ical.md)
+  - Family calendar (`/calendar`) with Day/Week/Month views, per-member events, and external `.ics` feed sync (Google/Apple iCloud) cached on the server.
+  - *Dependencies:* Task 02, 03 | *Complexity:* Medium-High
+- [x] **Task 12** — [`tasks/12-chores-and-routines.md`](./tasks/12-chores-and-routines.md)
+  - Chores & routines (`/chores`) Hearth Display style (Morning/Night/Weekly/Pet Neo 🐶), streaks, history, and one-tap completion.
+  - *Dependencies:* Task 02, 03 | *Complexity:* Low-Medium
+- [x] **Task 13** — [`tasks/13-noticeboard-and-home-info.md`](./tasks/13-noticeboard-and-home-info.md)
+  - Sticky noticeboard (`/notes`) with pin-to-home + "Useful Home Info" panel (Wi-Fi with pure-SVG QR code, emergency/vet phone numbers, trash schedule).
+  - *Dependencies:* Task 02, 03 | *Complexity:* Low-Medium
 
-## Fase 5: Pulido iPad, Ajustes y Despliegue NAS
+## Phase 5: iPad Polish, Settings & NAS Deployment
 
-- [x] **Tarea 14** — [`tasks/14-ambient-screensaver-and-settings.md`](./tasks/14-ambient-screensaver-and-settings.md)
-  - Página de Ajustes (`/settings`: miembros, ubicación tiempo, feeds iCal, horario modo oscuro automático, PIN opcional) + **Modo Ambiente/Salvapantallas** por inactividad.
-  - *Dependencias:* Tarea 03, 04, 11 | *Complejidad:* Media
-- [x] **Tarea 15** — [`tasks/15-ipad-pwa-offline-and-polish.md`](./tasks/15-ipad-pwa-offline-and-polish.md)
-  - Iconos PWA, pulido responsive iPad landscape/portrait, manejo de estados vacíos/carga/error y suite de tests de integración en Vitest.
-  - *Dependencias:* Tareas 01–14 | *Complejidad:* Baja-Media
-- [x] **Tarea 16** — [`tasks/16-docker-and-nas-deployment.md`](./tasks/16-docker-and-nas-deployment.md)
-  - `Dockerfile` multi-stage standalone (patrón `moneyz`), `docker-compose.yml` (puerto `3070`, volumen `/GonData/casa-hub/db`), `.env.example` y verificación de build Docker + guía de instalación en iPad.
-  - *Dependencias:* Tarea 15 | *Complejidad:* Baja
+- [x] **Task 14** — [`tasks/14-ambient-screensaver-and-settings.md`](./tasks/14-ambient-screensaver-and-settings.md)
+  - Settings page (`/settings`: members, weather location, iCal feeds, auto dark mode schedule, optional PIN) + inactivity **Ambient/Screensaver Mode**.
+  - *Dependencies:* Task 03, 04, 11 | *Complexity:* Medium
+- [x] **Task 15** — [`tasks/15-ipad-pwa-offline-and-polish.md`](./tasks/15-ipad-pwa-offline-and-polish.md)
+  - PWA icons, responsive iPad landscape/portrait polish, empty/loading/error state handling, and Vitest integration test suite.
+  - *Dependencies:* Tasks 01–14 | *Complexity:* Low-Medium
+- [x] **Task 16** — [`tasks/16-docker-and-nas-deployment.md`](./tasks/16-docker-and-nas-deployment.md)
+  - Multi-stage standalone `Dockerfile` (`moneyz` pattern), `docker-compose.yml` (port `3070`, volume `/GonData/casa-hub/db`), `.env.example`, Docker build verification, and iPad installation guide.
+  - *Dependencies:* Task 15 | *Complexity:* Low
