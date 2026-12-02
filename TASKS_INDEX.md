@@ -66,5 +66,5 @@ Ordered list of **16 atomic tasks** designed to be executed sequentially by ligh
   - PWA icons, responsive iPad landscape/portrait polish, empty/loading/error state handling, and Vitest integration test suite.
   - *Dependencies:* Tasks 01–14 | *Complexity:* Low-Medium
 - [x] **Task 16** — [`tasks/16-docker-and-nas-deployment.md`](./tasks/16-docker-and-nas-deployment.md)
-  - Multi-stage standalone `Dockerfile` (`moneyz` pattern), `docker-compose.yml` (port `3070`, volume `/GonData/casa-hub/db`), `.env.example`, Docker build verification, and iPad installation guide.
+  - Multi-stage standalone `Dockerfile`, `docker-compose.yml` (port `3070`, volume `/GonData/casa-hub/db`), `.env.example`, Docker build verification, and iPad installation guide.
   - *Dependencies:* Task 15 | *Complexity:* Low

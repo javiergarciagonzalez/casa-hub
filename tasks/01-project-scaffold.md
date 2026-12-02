@@ -1,7 +1,7 @@
-# Task 01: Project Scaffold (`moneyz` Stack)
+# Task 01: Project Scaffold
 
 ## Objective
-Initialize the Next.js 15 + React 19 + TypeScript + Tailwind CSS 3.4 + Drizzle ORM + `better-sqlite3` + Vitest project replicating the exact stack and theme system of `moneyz`, with a `/api/health` endpoint and PWA configuration for iPad.
+Initialize the Next.js 15 + React 19 + TypeScript + Tailwind CSS 3.4 + Drizzle ORM + `better-sqlite3` + Vitest project with a Deep Navy dark theme system, a `/api/health` endpoint, and PWA configuration for iPad.
 
 ## Dependencies
 None (first task in the repository).
@@ -24,7 +24,7 @@ None (first task in the repository).
 ## Detailed Specification
 
 ### 1. `package.json`
-Use versions compatible with `moneyz`:
+Use the following package versions:
 - `dependencies`:
   - `next`: `^15.1.7`
   - `react`: `^19.0.0`
@@ -76,7 +76,7 @@ Implement the visual system from `DESIGN_SYSTEM.md`:
 - `:root` variables (`--background: #fafaf9`, `--foreground: #1c1917`).
 - Utility classes `.num-tabular` and `.no-scrollbar`.
 - `button, a { touch-action: manipulation; }`.
-- Full `html.dark` block with the deep navy-blue palette from `moneyz`:
+- Full `html.dark` block with the deep navy-blue palette:
   - Background `#060b19`, cards `#0f1b33`, secondary surfaces `#0a1326`, pills `#162647`, borders `#1e3358`, CTA `#B6EADA` with text `#060b19`.
 
 ### 4. `public/manifest.json` and `src/app/layout.tsx`

@@ -1,10 +1,10 @@
 # DESIGN_SYSTEM.md — Visual Guide & iPad-First UI (`casa-hub`)
 
-CasaHub inherits the clean visual language of **`moneyz`** (Light Mode in stone/white and Dark Mode in deep navy blue) adapted for **distance reading in the kitchen** and **100% touch usage on iPad**.
+CasaHub uses a clean visual language (Light Mode in stone/white and Dark Mode in deep navy blue) adapted for **distance reading in the kitchen** and **100% touch usage on iPad**.
 
 ---
 
-## 1. Color Palette (Identical to `moneyz`)
+## 1. Color Palette
 
 ### Light Mode (`light`, default during daytime)
 - **Main background:** `#fafaf9` (`bg-stone-50`)

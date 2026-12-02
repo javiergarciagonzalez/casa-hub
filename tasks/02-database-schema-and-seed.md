@@ -36,7 +36,7 @@ Create **exactly** the 11 tables documented in `ARCHITECTURE.md` using `drizzle-
 Export all inferred types (`typeof table.$inferSelect`, `typeof table.$inferInsert`).
 
 ### 2. `src/db/index.ts`
-Replicate the singleton pattern from `moneyz`:
+Use the singleton pattern:
 - `getDatabasePath()`: uses `process.env.DATABASE_PATH || "./data/casahub.db"`.
 - `initDatabase(dbPath?: string)`:
   - Creates the parent directory if it does not exist (unless `dbPath === ":memory:"`).

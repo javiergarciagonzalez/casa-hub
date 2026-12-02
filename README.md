@@ -19,7 +19,7 @@ It centralizes daily household management, inspired by the best home-dashboard a
 
 ---
 
-## Tech Stack (Matches `moneyz`)
+## Tech Stack
 
 - **Framework:** Next.js 15 (App Router, `output: "standalone"`) + React 19 + TypeScript 5.7
 - **Styling:** Tailwind CSS 3.4 (`darkMode: "class"`) + `lucide-react`

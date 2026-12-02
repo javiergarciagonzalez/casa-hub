@@ -1,7 +1,7 @@
 # Task 16: Dockerization and NAS Deployment (Private Network + iPad)
 
 ## Objective
-Package CasaHub in Docker replicating the exact multi-stage standalone pattern of `moneyz`, prepare `docker-compose.yml` for the NAS (`192.168.1.100:3070`) with persistence in `/GonData/casa-hub/db/casahub.db`, and document the quick access guide from the iPad.
+Package CasaHub in Docker using a multi-stage standalone pattern, prepare `docker-compose.yml` for the NAS (`192.168.1.100:3070`) with persistence in `/GonData/casa-hub/db/casahub.db`, and document the quick access guide from the iPad.
 
 ## Dependencies
 - Task 15 completed.
@@ -15,7 +15,7 @@ Package CasaHub in Docker replicating the exact multi-stage standalone pattern o
 
 ## Detailed Specification
 
-### 1. `Dockerfile` (Pattern identical to `moneyz`)
+### 1. `Dockerfile` (Multi-stage standalone)
 - 4 stages on `node:22-alpine`:
   1. `base`: `apk add --no-cache libc6-compat python3 make g++` (required for `better-sqlite3`).
   2. `deps`: `COPY package.json package-lock.json* ./` + `RUN npm install`.

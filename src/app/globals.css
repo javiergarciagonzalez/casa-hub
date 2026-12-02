@@ -108,7 +108,7 @@ a:active {
     inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
-/* Dark theme overrides matching moneyz Deep Navy + Liquid Glass */
+/* Dark theme overrides: Deep Navy + Liquid Glass */
 html.dark body {
   background-color: #060b19;
   background-image:

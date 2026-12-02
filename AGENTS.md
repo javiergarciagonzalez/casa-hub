@@ -27,7 +27,7 @@ Before writing a single line of code:
 
 ---
 
-## 2. Mandatory Technical Rules (`moneyz` Stack)
+## 2. Mandatory Technical Rules
 
 ### Next.js 15 & TypeScript
 - Use **App Router** (`src/app/...`).
@@ -45,7 +45,7 @@ Before writing a single line of code:
 - Avoid unnecessary `any`; keep strict TypeScript clean so `npm run build` always passes.
 
 ### Database (SQLite + Drizzle ORM)
-- The database is initialized in `src/db/index.ts` using a `globalThis` singleton (same as `moneyz`), with:
+- The database is initialized in `src/db/index.ts` using a `globalThis` singleton, with:
   - `PRAGMA journal_mode = WAL;`
   - `PRAGMA busy_timeout = 5000;`
   - `PRAGMA foreign_keys = ON;`
@@ -56,7 +56,7 @@ Before writing a single line of code:
 ### UI & iPad Ergonomics
 - **Touch-first:** every button, checkbox, or clickable element must have a minimum hit area of `48px × 48px` (`min-h-[48px] min-w-[48px]`).
 - **No `:hover`-only actions:** there is no mouse on an iPad. Actions like edit or delete must always be visible or accessible via tap/modal.
-- **Light & Dark Mode:** use base `stone-*` / `white` / `slate-*` classes compatible with the `html.dark` system in `src/app/globals.css` (inherited from `moneyz`). Avoid low-contrast pastel colors in dark mode.
+- **Light & Dark Mode:** use base `stone-*` / `white` / `slate-*` classes compatible with the `html.dark` system in `src/app/globals.css`. Avoid low-contrast pastel colors in dark mode.
 - **UI Language:** 100% clear, natural **Spanish** (for household users).
 
 ### Security & Private Network
@@ -69,6 +69,6 @@ Before writing a single line of code:
 ## 3. What NOT to Do
 
 - **DO NOT** add heavy external libraries unless explicitly requested by the task. The stack is intentionally lean.
-- **DO NOT** modify or touch files outside `/home/gon/casa-hub` (especially never touch `/GonData`, `/home/gon/moneyz`, or other NAS services).
+- **DO NOT** modify or touch files outside `/home/gon/casa-hub` (especially never touch `/GonData` or other NAS services).
 - **DO NOT** leave critical `TODO`s or hardcoded UI data when the task specifies `/api/...` and SQLite integration.
 - **DO NOT** commit if `npm run build` or `npm test` fails.
