@@ -2,6 +2,10 @@
 
 **CasaHub** is a self-hosted web application designed specifically for an **iPad in the kitchen** (and accessible from any device on your private home network, e.g. `http://192.168.1.100:3070`).
 
+## Preview
+
+![CasaHub Dashboard Preview](docs/images/dashboard-preview.jpg)
+
 It centralizes daily household management, inspired by the best home-dashboard apps:
 
 | Inspiration | What CasaHub Implements |
