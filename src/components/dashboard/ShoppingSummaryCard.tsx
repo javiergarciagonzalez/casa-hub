@@ -51,14 +51,14 @@ export function ShoppingSummaryCard({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto no-scrollbar pr-0.5">
+        <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 auto-rows-max content-start gap-2.5 overflow-y-auto no-scrollbar pr-0.5">
           {shopping.previewItems.slice(0, 8).map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onCheckItem?.(item.id)}
-              className="group min-h-[58px] rounded-2xl bg-stone-50 dark:bg-[#0a1326] hover:bg-emerald-500/10 border border-stone-200/80 p-2 flex items-center gap-2.5 text-left transition-all"
-              title="Toca para marcar como completado"
+              className="group min-h-[64px] w-full rounded-2xl bg-stone-50 dark:bg-[#0a1326] hover:bg-emerald-500/10 border border-stone-200/80 p-2.5 flex items-center gap-2.5 text-left transition-all overflow-hidden"
+              title={`${item.name} — Toca para marcar como completado`}
             >
               <VisualProductThumb
                 name={item.name}
@@ -67,10 +67,10 @@ export function ShoppingSummaryCard({
                 size="sm"
               />
               <div className="flex-1 min-w-0">
-                <p className="font-bold text-sm lg:text-base leading-tight">
+                <p className="font-bold text-sm leading-snug line-clamp-2 break-words">
                   {item.name}
                 </p>
-                <span className="text-xs font-semibold text-stone-500 num-tabular">
+                <span className="text-xs font-semibold text-stone-500 num-tabular block truncate mt-0.5">
                   {item.quantity}
                 </span>
               </div>

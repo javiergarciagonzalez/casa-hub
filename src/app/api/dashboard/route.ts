@@ -55,7 +55,9 @@ export async function GET() {
       id: ev.id,
       title: ev.title,
       start_at: ev.start_at,
+      end_at: ev.end_at,
       all_day: ev.all_day ? 1 : 0,
+      source: ev.source,
       member_name: ev.member_name || ev.source_name,
       member_color: ev.color,
     }));

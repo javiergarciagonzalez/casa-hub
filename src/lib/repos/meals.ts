@@ -1,8 +1,20 @@
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { getDb, type CasaHubDb } from "@/db";
-import { mealPlans, pantryItems, recipes, type ShoppingItem } from "@/db/schema";
-import { addOrReactivateShoppingItem } from "@/lib/repos/shopping";
+import {
+  mealPlans,
+  pantryItems,
+  recipes,
+  shoppingItems,
+  type ShoppingItem,
+} from "@/db/schema";
+import {
+  addOrReactivateShoppingItem,
+  deleteShoppingItem,
+  updateShoppingItem,
+} from "@/lib/repos/shopping";
 import type { RecipeIngredient } from "@/lib/recipe-importer";
+import { parseQuantityAndUnit } from "@/lib/pantry-quick-add";
+import { normalizeIngredientKey } from "@/lib/shopping-optimizer";
 
 export type MealSlot = "breakfast" | "lunch" | "dinner" | "snack";
 
@@ -145,6 +157,137 @@ export function deleteMealPlan(id: number, db: CasaHubDb = getDb()): boolean {
   if (!existing) return false;
   db.delete(mealPlans).where(eq(mealPlans.id, id)).run();
   return true;
+}
+
+function getWeekBoundsFromIso(iso: string): { start: string; end: string } {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const day = dt.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  dt.setDate(dt.getDate() + diff);
+  const start = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  return { start, end: addDaysIso(start, 6) };
+}
+
+export function deleteMealPlanAndSyncShopping(
+  id: number,
+  db: CasaHubDb = getDb()
+): { deleted: boolean; removedCount: number; updatedCount: number } {
+  const existing = db.select().from(mealPlans).where(eq(mealPlans.id, id)).get();
+  if (!existing) {
+    return { deleted: false, removedCount: 0, updatedCount: 0 };
+  }
+
+  db.delete(mealPlans).where(eq(mealPlans.id, id)).run();
+
+  if (!existing.recipe_id) {
+    return { deleted: true, removedCount: 0, updatedCount: 0 };
+  }
+
+  const recipe = db
+    .select()
+    .from(recipes)
+    .where(eq(recipes.id, existing.recipe_id))
+    .get();
+  if (!recipe) {
+    return { deleted: true, removedCount: 0, updatedCount: 0 };
+  }
+
+  let removedIngredients: RecipeIngredient[] = [];
+  try {
+    removedIngredients = JSON.parse(recipe.ingredients_json || "[]");
+  } catch {
+    removedIngredients = [];
+  }
+
+  if (removedIngredients.length === 0) {
+    return { deleted: true, removedCount: 0, updatedCount: 0 };
+  }
+
+  // Check which ingredients are still needed by other meals in the same week
+  const { start, end } = getWeekBoundsFromIso(existing.plan_date);
+  const otherWeekMeals = db
+    .select({
+      meal_servings: mealPlans.servings,
+      recipe_servings: recipes.servings,
+      ingredients_json: recipes.ingredients_json,
+    })
+    .from(mealPlans)
+    .innerJoin(recipes, eq(mealPlans.recipe_id, recipes.id))
+    .where(and(gte(mealPlans.plan_date, start), lte(mealPlans.plan_date, end)))
+    .all();
+
+  const stillNeededKeys = new Set<string>();
+  for (const row of otherWeekMeals) {
+    let ings: RecipeIngredient[] = [];
+    try {
+      ings = JSON.parse(row.ingredients_json || "[]");
+    } catch {
+      ings = [];
+    }
+    for (const ing of ings) {
+      if (ing.name?.trim()) {
+        stillNeededKeys.add(normalizeIngredientKey(ing.name));
+      }
+    }
+  }
+
+  const pendingShopping = db
+    .select()
+    .from(shoppingItems)
+    .where(eq(shoppingItems.is_checked, 0))
+    .all();
+
+  const baseServings = recipe.servings > 0 ? recipe.servings : 2;
+  const factor = (existing.servings > 0 ? existing.servings : 2) / baseServings;
+
+  let removedCount = 0;
+  let updatedCount = 0;
+
+  for (const ing of removedIngredients) {
+    if (!ing.name?.trim()) continue;
+    const ingKey = normalizeIngredientKey(ing.name);
+    if (!ingKey) continue;
+
+    const matchingShopping = pendingShopping.filter(
+      (s) => normalizeIngredientKey(s.name) === ingKey
+    );
+    if (matchingShopping.length === 0) continue;
+
+    const scaledQty =
+      ing.quantity !== null && Number.isFinite(ing.quantity)
+        ? Number((ing.quantity * factor).toFixed(2))
+        : null;
+    const ingUnit = (ing.unit || "").trim().toLowerCase();
+
+    for (const shopItem of matchingShopping) {
+      const parsedShop = parseQuantityAndUnit(shopItem.quantity);
+      const sameUnit =
+        !ingUnit || parsedShop.unit.toLowerCase() === ingUnit;
+
+      if (scaledQty !== null && sameUnit) {
+        const remainingQty = Number((parsedShop.quantity - scaledQty).toFixed(2));
+        if (remainingQty > 0.01 && stillNeededKeys.has(ingKey)) {
+          updateShoppingItem(
+            shopItem.id,
+            { quantity: `${remainingQty} ${parsedShop.unit}` },
+            db
+          );
+          updatedCount++;
+        } else if (!stillNeededKeys.has(ingKey) || remainingQty <= 0.01) {
+          if (deleteShoppingItem(shopItem.id, db)) {
+            removedCount++;
+          }
+        }
+      } else if (!stillNeededKeys.has(ingKey)) {
+        if (deleteShoppingItem(shopItem.id, db)) {
+          removedCount++;
+        }
+      }
+    }
+  }
+
+  return { deleted: true, removedCount, updatedCount };
 }
 
 function addDaysIso(iso: string, days: number): string {

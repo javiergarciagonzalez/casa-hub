@@ -11,12 +11,23 @@ import {
   ShoppingCart,
   FolderOpen,
   AlertCircle,
+  PackageCheck,
+  Sparkles,
 } from "lucide-react";
 import { AISLES, guessAisle, type AisleKey } from "@/lib/aisles";
 import { FoodSearchAutocomplete } from "@/components/FoodSearchAutocomplete";
 import { CarrefourImportButton } from "@/components/CarrefourImportModal";
 import { VisualProductThumb } from "@/components/VisualProductThumb";
 import { resolveFoodVisual } from "@/lib/food-visuals";
+import type { PantryItemDTO } from "@/lib/repos/pantry";
+import { findMatchingPantryItem } from "@/lib/pantry-quick-add";
+import { AddToPantryModal } from "@/components/AddToPantryModal";
+import { OptimizeShoppingModal } from "@/components/OptimizeShoppingModal";
+import {
+  findEquivalentShoppingIds,
+  type OptimizedShoppingItem,
+  type OptimizeShoppingResult,
+} from "@/lib/shopping-optimizer";
 
 interface ShoppingItemDTO {
   id: number;
@@ -51,12 +62,21 @@ export default function ShoppingPage() {
   const [loading, setLoading] = useState(true);
   const [editingQtyId, setEditingQtyId] = useState<number | null>(null);
   const [editingQtyValue, setEditingQtyValue] = useState("");
+  const [pantryItems, setPantryItems] = useState<PantryItemDTO[]>([]);
+  const [pantryTargetItem, setPantryTargetItem] = useState<ShoppingItemDTO | null>(null);
+  const [pantryToast, setPantryToast] = useState("");
+  const [optimizeOpen, setOptimizeOpen] = useState(false);
+  const [optimizeLoading, setOptimizeLoading] = useState(false);
+  const [optimizeError, setOptimizeError] = useState("");
+  const [optimizeResult, setOptimizeResult] =
+    useState<OptimizeShoppingResult | null>(null);
 
   const loadShopping = useCallback(async () => {
     try {
-      const [shopRes, favRes] = await Promise.all([
+      const [shopRes, favRes, pantryRes] = await Promise.all([
         fetch("/api/shopping", { cache: "no-store" }),
         fetch("/api/favorites", { cache: "no-store" }),
+        fetch("/api/pantry", { cache: "no-store" }),
       ]);
       if (shopRes.ok) {
         const data = (await shopRes.json()) as { items: ShoppingItemDTO[] };
@@ -64,6 +84,9 @@ export default function ShoppingPage() {
       }
       if (favRes.ok) {
         setFavorites((await favRes.json()) as FavoriteProductDTO[]);
+      }
+      if (pantryRes.ok) {
+        setPantryItems((await pantryRes.json()) as PantryItemDTO[]);
       }
     } finally {
       setLoading(false);
@@ -170,6 +193,46 @@ export default function ShoppingPage() {
       body: JSON.stringify({ quantity: clean }),
     });
     void loadShopping();
+  };
+
+  const handleOpenOptimize = async () => {
+    setOptimizeOpen(true);
+    setOptimizeLoading(true);
+    setOptimizeError("");
+    setOptimizeResult(null);
+    try {
+      const res = await fetch("/api/shopping/optimize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "preview" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || "No se pudo analizar la lista");
+      }
+      setOptimizeResult(data as OptimizeShoppingResult);
+    } catch (err) {
+      setOptimizeError(
+        err instanceof Error ? err.message : "Error al analizar la lista"
+      );
+    } finally {
+      setOptimizeLoading(false);
+    }
+  };
+
+  const handleApplyOptimized = async (optimizedItems: OptimizedShoppingItem[]) => {
+    const res = await fetch("/api/shopping/optimize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "apply", items: optimizedItems }),
+    });
+    if (res.ok) {
+      await loadShopping();
+      setPantryToast(
+        `Lista actualizada con ${optimizedItems.length} productos optimizados`
+      );
+      setTimeout(() => setPantryToast(""), 3500);
+    }
   };
 
   const pendingItems = useMemo(
@@ -299,6 +362,17 @@ export default function ShoppingPage() {
             <span>Añadir</span>
           </button>
           <CarrefourImportButton onImportedFavorites={() => void loadShopping()} />
+          {pendingItems.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => void handleOpenOptimize()}
+              className="min-h-[54px] px-4 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 border border-amber-500/30 font-bold text-sm flex items-center gap-2 shrink-0"
+              title="Unificar repetidos y preparar lista para el súper"
+            >
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>Optimizar lista</span>
+            </button>
+          )}
         </div>
       </form>
 
@@ -453,68 +527,81 @@ export default function ShoppingPage() {
                   {group.items.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center gap-2 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 pr-2"
+                      className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 p-2 sm:p-0 sm:pr-2"
                     >
                       <button
                         type="button"
                         onClick={() => void handleToggleChecked(item)}
-                        className="flex-1 min-h-[72px] px-3 py-2 flex items-center gap-3.5 text-left min-w-0"
+                        className="flex-1 min-h-[54px] sm:min-h-[72px] px-1.5 sm:px-3 py-1 sm:py-2 flex items-center gap-3 text-left min-w-0"
                       >
-                        <Circle className="w-7 h-7 text-stone-400 shrink-0" />
+                        <Circle className="w-6 h-6 sm:w-7 sm:h-7 text-stone-400 shrink-0" />
                         <VisualProductThumb
                           name={item.name}
                           aisle={item.aisle}
                           imageUrl={item.image_url}
-                          size="md"
+                          size="sm"
                         />
                         <div className="flex-1 min-w-0">
-                          <span className="font-bold text-base lg:text-lg block whitespace-normal break-words">
+                          <span className="font-bold text-base lg:text-lg leading-snug block whitespace-normal">
                             {item.name}
                           </span>
                         </div>
                       </button>
 
-                      {editingQtyId === item.id ? (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            void handleSaveQuantity(item.id);
-                          }}
-                          className="flex items-center gap-1 shrink-0"
-                        >
-                          <input
-                            type="text"
-                            autoFocus
-                            list="shopping-qty-presets"
-                            value={editingQtyValue}
-                            onChange={(e) => setEditingQtyValue(e.target.value)}
-                            onBlur={() => void handleSaveQuantity(item.id)}
-                            className="w-24 min-h-[44px] px-2.5 rounded-xl bg-white dark:bg-[#162647] border border-emerald-500 text-sm font-bold text-center num-tabular"
-                            aria-label={`Editar cantidad de ${item.name}`}
-                          />
-                        </form>
-                      ) : (
+                      <div className="flex items-center justify-end gap-2 pl-9 sm:pl-0 pt-1.5 sm:pt-0 border-t border-stone-200/60 dark:border-white/10 sm:border-t-0 shrink-0">
+                        {editingQtyId === item.id ? (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              void handleSaveQuantity(item.id);
+                            }}
+                            className="flex items-center gap-1 shrink-0"
+                          >
+                            <input
+                              type="text"
+                              autoFocus
+                              list="shopping-qty-presets"
+                              value={editingQtyValue}
+                              onChange={(e) => setEditingQtyValue(e.target.value)}
+                              onBlur={() => void handleSaveQuantity(item.id)}
+                              className="w-24 min-h-[44px] px-2.5 rounded-xl bg-white dark:bg-[#162647] border border-emerald-500 text-sm font-bold text-center num-tabular"
+                              aria-label={`Editar cantidad de ${item.name}`}
+                            />
+                          </form>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingQtyId(item.id);
+                              setEditingQtyValue(item.quantity);
+                            }}
+                            className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-[#162647] border border-stone-200/80 text-xs font-extrabold num-tabular shrink-0 hover:border-emerald-500/60"
+                            title="Toca para editar cantidad o peso"
+                          >
+                            {item.quantity}
+                          </button>
+                        )}
+
                         <button
                           type="button"
-                          onClick={() => {
-                            setEditingQtyId(item.id);
-                            setEditingQtyValue(item.quantity);
-                          }}
-                          className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-[#162647] border border-stone-200/80 text-xs font-extrabold num-tabular shrink-0 hover:border-emerald-500/60"
-                          title="Toca para editar cantidad o peso"
+                          onClick={() => setPantryTargetItem(item)}
+                          className="min-h-[44px] sm:min-h-[48px] px-3 sm:px-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 text-xs font-bold shrink-0"
+                          title="Ya lo tengo en la despensa"
+                          aria-label={`Marcar ${item.name} en despensa`}
                         >
-                          {item.quantity}
+                          <PackageCheck className="w-4 h-4 shrink-0" />
+                          <span>En despensa</span>
                         </button>
-                      )}
 
-                      <button
-                        type="button"
-                        onClick={() => void handleDelete(item.id)}
-                        className="min-h-[48px] min-w-[48px] rounded-xl flex items-center justify-center text-stone-400 hover:text-rose-600 shrink-0"
-                        aria-label={`Eliminar ${item.name}`}
-                      >
-                        <Trash2 className="w-5 h-5" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(item.id)}
+                          className="min-h-[44px] min-w-[44px] sm:min-h-[48px] sm:min-w-[48px] rounded-xl flex items-center justify-center text-stone-400 hover:text-rose-600 shrink-0"
+                          aria-label={`Eliminar ${item.name}`}
+                        >
+                          <Trash2 className="w-5 h-5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -581,6 +668,81 @@ export default function ShoppingPage() {
           )}
         </section>
       )}
+      {pantryToast && (
+        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 rounded-2xl bg-emerald-600 text-white px-4 py-3 font-semibold text-sm shadow-lg">
+          {pantryToast}
+        </div>
+      )}
+
+      <AddToPantryModal
+        draft={
+          pantryTargetItem
+            ? {
+                name: pantryTargetItem.name,
+                quantity: pantryTargetItem.quantity,
+                aisle: pantryTargetItem.aisle,
+                image_url: pantryTargetItem.image_url,
+              }
+            : null
+        }
+        existingItem={
+          pantryTargetItem
+            ? findMatchingPantryItem(pantryTargetItem.name, pantryItems)
+            : undefined
+        }
+        showMarkShoppingChecked
+        onClose={() => setPantryTargetItem(null)}
+        onSaved={async ({ item, markShoppingChecked }) => {
+          setPantryItems((prev) => {
+            const idx = prev.findIndex((p) => p.id === item.id);
+            if (idx >= 0) {
+              const next = [...prev];
+              next[idx] = item;
+              return next;
+            }
+            return [...prev, item];
+          });
+          let markedCount = 0;
+          if (markShoppingChecked && pantryTargetItem) {
+            const equivalentIds = findEquivalentShoppingIds(
+              pantryTargetItem.name,
+              pendingItems
+            );
+            const idsToCheck =
+              equivalentIds.length > 0 ? equivalentIds : [pantryTargetItem.id];
+            markedCount = idsToCheck.length;
+
+            const idSet = new Set(idsToCheck);
+            setItems((prev) =>
+              prev.map((i) => (idSet.has(i.id) ? { ...i, is_checked: 1 } : i))
+            );
+            await Promise.all(
+              idsToCheck.map((id) =>
+                fetch(`/api/shopping/${id}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ is_checked: 1 }),
+                })
+              )
+            );
+          }
+          const extraMsg =
+            markedCount > 1 ? ` · ${markedCount} repetidos marcados` : "";
+          setPantryToast(
+            `${item.name} (${item.quantity} ${item.unit}) guardado en despensa${extraMsg}`
+          );
+          setTimeout(() => setPantryToast(""), 3500);
+        }}
+      />
+
+      <OptimizeShoppingModal
+        open={optimizeOpen}
+        loading={optimizeLoading}
+        error={optimizeError}
+        result={optimizeResult}
+        onClose={() => setOptimizeOpen(false)}
+        onApply={handleApplyOptimized}
+      />
     </div>
   );
 }

@@ -39,7 +39,7 @@ describe("SQLite Database Schema and Seed", () => {
       .all() as Array<{ name: string; is_pet: number }>;
 
     expect(firstMembers).toHaveLength(3);
-    expect(firstMembers.map((m) => m.name)).toEqual(["Gon", "Pareja", "Neo"]);
+    expect(firstMembers.map((m) => m.name)).toEqual(["Gon", "Marina", "Neo"]);
     expect(firstMembers[2].is_pet).toBe(1);
 
     // Call seedDefaultData a second time

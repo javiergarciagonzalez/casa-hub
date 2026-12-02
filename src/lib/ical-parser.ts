@@ -1,3 +1,5 @@
+import { eventOverlapsDateRange } from "./calendar-utils";
+
 export interface ParsedIcsEvent {
   uid: string;
   title: string;
@@ -89,24 +91,26 @@ export function parseIcsEvents(
           const endParsed = current.dtendRaw
             ? parseIcsDate(current.dtendRaw)
             : null;
-          const datePart = startParsed.iso.slice(0, 10);
+          const parsedEvent: ParsedIcsEvent = {
+            uid:
+              current.uid ||
+              `${startParsed.iso}-${current.title || "evento"}`,
+            title: current.title || "Evento sin título",
+            start_at: startParsed.iso,
+            end_at: endParsed ? endParsed.iso : null,
+            all_day: startParsed.allDay,
+            location: current.location || null,
+            notes: current.notes || null,
+          };
 
-          const inRange =
-            (!startDate || datePart >= startDate) &&
-            (!endDate || datePart <= endDate);
+          const inRange = eventOverlapsDateRange(
+            { ...parsedEvent, source: "ical" },
+            startDate,
+            endDate
+          );
 
           if (inRange) {
-            events.push({
-              uid:
-                current.uid ||
-                `${startParsed.iso}-${current.title || "evento"}`,
-              title: current.title || "Evento sin título",
-              start_at: startParsed.iso,
-              end_at: endParsed ? endParsed.iso : null,
-              all_day: startParsed.allDay,
-              location: current.location || null,
-              notes: current.notes || null,
-            });
+            events.push(parsedEvent);
           }
         }
       }

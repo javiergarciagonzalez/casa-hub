@@ -13,11 +13,17 @@ import {
   Monitor,
   Share2,
   Check,
+  PackageCheck,
+  CalendarPlus,
 } from "lucide-react";
 import { useTimers } from "@/context/TimerContext";
 import type { RecipeDTO } from "@/lib/repos/recipes";
+import type { PantryItemDTO } from "@/lib/repos/pantry";
 import { shareRecipeUrl } from "@/lib/share-recipe";
 import { scaleIngredient } from "@/lib/ingredient-scaler";
+import { findMatchingPantryItem } from "@/lib/pantry-quick-add";
+import { AddToPantryModal, type PantryQuickDraft } from "@/components/AddToPantryModal";
+import { AddRecipeToMealModal } from "@/components/AddRecipeToMealModal";
 
 export function CookingModeModal({
   recipe,
@@ -40,6 +46,17 @@ export function CookingModeModal({
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [shoppingSent, setShoppingSent] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [pantryItems, setPantryItems] = useState<PantryItemDTO[]>([]);
+  const [pantryDraft, setPantryDraft] = useState<PantryQuickDraft | null>(null);
+  const [mealModalOpen, setMealModalOpen] = useState(false);
+  const [addedToMealMsg, setAddedToMealMsg] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/pantry", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setPantryItems(data as PantryItemDTO[]))
+      .catch(() => {});
+  }, []);
 
   const handleShare = async () => {
     const result = await shareRecipeUrl({ id: recipe.id, title: recipe.title });
@@ -131,6 +148,24 @@ export function CookingModeModal({
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => setMealModalOpen(true)}
+            className="min-h-[48px] px-4 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 border border-amber-500/30 font-semibold text-sm flex items-center gap-2"
+            aria-label="Añadir al menú semanal"
+          >
+            {addedToMealMsg ? (
+              <>
+                <Check className="w-4 h-4 text-emerald-600" />
+                <span className="hidden sm:inline">¡En el menú!</span>
+              </>
+            ) : (
+              <>
+                <CalendarPlus className="w-4 h-4" />
+                <span className="hidden sm:inline">Añadir al menú</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => void handleShare()}
             className="min-h-[48px] px-4 rounded-xl bg-stone-100 hover:bg-stone-200 font-semibold text-sm flex items-center gap-2"
             aria-label="Compartir receta"
@@ -160,8 +195,17 @@ export function CookingModeModal({
 
       {/* Main 2-column body */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1600px] w-full mx-auto">
-        {/* Left: Ingredients (1/3) */}
+        {/* Left: Photo + Ingredients (1/3) */}
         <aside className="lg:col-span-4 rounded-3xl bg-white border border-stone-200/80 p-5 flex flex-col gap-4 h-fit">
+          {recipe.image_url && (
+            <div className="relative h-44 sm:h-52 w-full rounded-2xl overflow-hidden bg-stone-100 dark:bg-[#0a1326] shrink-0">
+              <img
+                src={recipe.image_url}
+                alt={recipe.title}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-lg font-bold">Ingredientes</h3>
             <div className="flex items-center gap-2">
@@ -191,35 +235,70 @@ export function CookingModeModal({
             {recipe.ingredients.map((ing, idx) => {
               const checked = checkedIngredients.has(idx);
               const scaled = scaleIngredient(ing, scaleFactor);
+              const pantryMatch = findMatchingPantryItem(ing.name, pantryItems);
               return (
-                <button
+                <div
                   key={idx}
-                  type="button"
-                  onClick={() => toggleIngredient(idx)}
-                  className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-2xl border flex items-center gap-3 text-left transition-colors ${
+                  className={`rounded-2xl border flex items-center gap-1.5 pr-1.5 transition-colors ${
                     checked
                       ? "bg-stone-100/60 border-stone-200/50 opacity-60"
                       : "bg-stone-50 dark:bg-[#0a1326] border-stone-200/80"
                   }`}
                 >
-                  {checked ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
-                  ) : (
-                    <Circle className="w-5 h-5 text-stone-400 shrink-0" />
-                  )}
-                  <span
-                    className={`flex-1 font-medium text-base ${
-                      checked ? "line-through" : ""
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => toggleIngredient(idx)}
+                    className="flex-1 min-w-0 min-h-[48px] px-3.5 py-2.5 flex items-center gap-3 text-left"
                   >
-                    {scaled.name}
-                  </span>
-                  {scaled.qtyText && (
-                    <span className="text-sm font-semibold text-stone-500 num-tabular shrink-0">
-                      {scaled.qtyText}
-                    </span>
-                  )}
-                </button>
+                    {checked ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                    ) : (
+                      <Circle className="w-5 h-5 text-stone-400 shrink-0" />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <span
+                        className={`font-medium text-base block truncate ${
+                          checked ? "line-through" : ""
+                        }`}
+                      >
+                        {scaled.name}
+                      </span>
+                      {pantryMatch && (
+                        <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 num-tabular">
+                          En despensa: {pantryMatch.quantity} {pantryMatch.unit}
+                        </span>
+                      )}
+                    </div>
+                    {scaled.qtyText && (
+                      <span className="text-sm font-semibold text-stone-500 num-tabular shrink-0">
+                        {scaled.qtyText}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPantryDraft({
+                        name: ing.name,
+                        quantity:
+                          ing.quantity !== null && ing.quantity !== undefined
+                            ? Number((ing.quantity * scaleFactor).toFixed(2))
+                            : 1,
+                        unit: ing.unit || "ud",
+                      })
+                    }
+                    className={`min-h-[44px] min-w-[44px] px-2.5 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                      pantryMatch
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "bg-stone-200/70 dark:bg-[#162647] text-stone-600 dark:text-[#9bb3cc] hover:text-emerald-600"
+                    }`}
+                    title="Marcar cuánto tengo en despensa"
+                    aria-label={`Marcar ${ing.name} en despensa`}
+                  >
+                    <PackageCheck className="w-4 h-4" />
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -294,6 +373,38 @@ export function CookingModeModal({
           })}
         </section>
       </div>
+
+      <AddToPantryModal
+        draft={pantryDraft}
+        existingItem={
+          pantryDraft
+            ? findMatchingPantryItem(pantryDraft.name, pantryItems)
+            : undefined
+        }
+        onClose={() => setPantryDraft(null)}
+        onSaved={({ item }) => {
+          setPantryItems((prev) => {
+            const idx = prev.findIndex((p) => p.id === item.id);
+            if (idx >= 0) {
+              const next = [...prev];
+              next[idx] = item;
+              return next;
+            }
+            return [...prev, item];
+          });
+        }}
+      />
+
+      <AddRecipeToMealModal
+        open={mealModalOpen}
+        recipe={recipe}
+        defaultServings={servings}
+        onClose={() => setMealModalOpen(false)}
+        onAdded={() => {
+          setAddedToMealMsg(true);
+          setTimeout(() => setAddedToMealMsg(false), 3000);
+        }}
+      />
     </div>,
     document.body
   );

@@ -1,8 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { UtensilsCrossed, ChefHat, Plus } from "lucide-react";
+import {
+  UtensilsCrossed,
+  ChefHat,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { WallQuickActionsCard } from "@/components/dashboard/WallQuickActionsCard";
 import {
   UpcomingEventsCard,
@@ -24,6 +30,17 @@ interface DashboardPayload {
   shopping: ShoppingSummaryDTO;
 }
 
+function shiftIsoDate(iso: string, days: number): string {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + days);
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
 function buildWeekDays(weekStartIso: string) {
   if (!weekStartIso) return [];
   const [y, m, d] = weekStartIso.split("-").map(Number);
@@ -38,12 +55,18 @@ function buildWeekDays(weekStartIso: string) {
       iso: `${yy}-${mm}-${dd}`,
       dayName: dt.toLocaleDateString("es-ES", { weekday: "short" }),
       dayNum: dt.getDate(),
+      monthShort: dt.toLocaleDateString("es-ES", { month: "short" }),
     };
   });
 }
 
 export default function HomePage() {
   const [data, setData] = useState<DashboardPayload | null>(null);
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [customWeekMeals, setCustomWeekMeals] = useState<MealPlanDTO[] | null>(
+    null
+  );
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -77,10 +100,61 @@ export default function HomePage() {
     };
   }, [loadDashboard]);
 
+  const activeWeekStart = useMemo(() => {
+    if (!data?.weekStart) return "";
+    return weekOffset === 0
+      ? data.weekStart
+      : shiftIsoDate(data.weekStart, weekOffset * 7);
+  }, [data?.weekStart, weekOffset]);
+
   const weekDays = useMemo(
-    () => buildWeekDays(data?.weekStart ?? ""),
-    [data?.weekStart]
+    () => buildWeekDays(activeWeekStart),
+    [activeWeekStart]
   );
+
+  useEffect(() => {
+    if (weekOffset === 0 || !activeWeekStart) {
+      setCustomWeekMeals(null);
+      return;
+    }
+    const endIso = shiftIsoDate(activeWeekStart, 6);
+    let cancelled = false;
+    fetch(`/api/meals?start=${activeWeekStart}&end=${endIso}`, {
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((meals) => {
+        if (!cancelled && Array.isArray(meals)) {
+          setCustomWeekMeals(meals as MealPlanDTO[]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [weekOffset, activeWeekStart]);
+
+  const displayedMeals =
+    weekOffset === 0 ? (data?.weekMeals ?? []) : (customWeekMeals ?? []);
+
+  const handleWeekTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    const t = e.touches[0];
+    if (!t) return;
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleWeekTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start) return;
+    const t = e.changedTouches[0];
+    if (!t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      setWeekOffset((prev) => prev + (dx < 0 ? 1 : -1));
+    }
+  };
 
   const handleCheckShoppingItem = async (id: number) => {
     setData((prev) =>
@@ -103,13 +177,52 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex flex-col gap-3.5 lg:h-[calc(100dvh-6.25rem)] lg:overflow-hidden">
+    <div className="flex flex-col gap-3 lg:flex-1 lg:h-full lg:min-h-0 lg:overflow-hidden">
       {/* 1. Full-Width Horizontal Weekly Menu Block */}
-      <section className="shrink-0 rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-3.5 lg:p-4 space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
+      <section
+        onTouchStart={handleWeekTouchStart}
+        onTouchEnd={handleWeekTouchEnd}
+        className="shrink-0 rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-3.5 lg:p-4 space-y-2.5 touch-pan-y"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2 flex-wrap">
             <UtensilsCrossed className="w-5 h-5 text-amber-500" />
             <h2 className="text-base lg:text-lg font-extrabold">Menú Semanal</h2>
+            {weekDays.length === 7 && (
+              <div className="flex items-center gap-1 ml-1">
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset((w) => w - 1)}
+                  className="w-9 h-9 rounded-xl bg-stone-100 dark:bg-[#162647] flex items-center justify-center"
+                  aria-label="Semana anterior"
+                  title="Semana anterior"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="text-xs font-bold text-stone-500 dark:text-[#9bb3cc] px-1.5 num-tabular">
+                  {weekDays[0].dayNum} {weekDays[0].monthShort} –{" "}
+                  {weekDays[6].dayNum} {weekDays[6].monthShort}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setWeekOffset((w) => w + 1)}
+                  className="w-9 h-9 rounded-xl bg-stone-100 dark:bg-[#162647] flex items-center justify-center"
+                  aria-label="Semana siguiente"
+                  title="Semana siguiente"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                {weekOffset !== 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setWeekOffset(0)}
+                    className="h-9 px-2.5 rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-200 text-xs font-bold"
+                  >
+                    Hoy
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           <Link
             href="/meals"
@@ -122,10 +235,10 @@ export default function HomePage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2">
           {weekDays.map((day) => {
             const isToday = day.iso === data?.today;
-            const lunch = data?.weekMeals.find(
+            const lunch = displayedMeals.find(
               (m) => m.plan_date === day.iso && m.meal_slot === "lunch"
             );
-            const dinner = data?.weekMeals.find(
+            const dinner = displayedMeals.find(
               (m) => m.plan_date === day.iso && m.meal_slot === "dinner"
             );
 

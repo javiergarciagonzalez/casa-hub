@@ -161,6 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [loadWeather]);
 
   const pageTitle = PAGE_TITLES[pathname];
+  const isHome = pathname === "/";
   const mobilePrimary = NAV_ITEMS.filter((item) =>
     MOBILE_PRIMARY_HREFS.includes(item.href)
   );
@@ -169,9 +170,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen text-stone-900 flex flex-col lg:flex-row overflow-x-clip">
+    <div
+      className={`text-stone-900 flex flex-col lg:flex-row overflow-x-clip ${
+        isHome ? "min-h-screen lg:h-[100dvh] lg:overflow-hidden" : "min-h-screen"
+      }`}
+    >
       {/* iPad Air 4 Landscape (1180x820) Tactile Side Rail */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-[88px] lg:fixed lg:top-3 lg:bottom-3 lg:left-3 z-30 liquid-glass rounded-[30px] py-3 items-center justify-between">
+      <aside
+        style={{ top: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
+        className="hidden lg:flex lg:flex-col lg:w-[88px] lg:fixed lg:bottom-3 lg:left-3 z-30 liquid-glass rounded-[30px] py-3 items-center justify-between"
+      >
         {/* Top: Home House Logo */}
         <div className="w-full px-2 flex justify-center shrink-0">
           <Link
@@ -240,19 +248,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col lg:pl-[104px] min-w-0">
+      <div
+        className={`flex-1 flex flex-col lg:pl-[104px] min-w-0 ${
+          isHome ? "lg:h-full lg:min-h-0" : ""
+        }`}
+      >
         {/* Top Compact Floating Glass Header with Live Clock + Weather */}
-        <header className="sticky top-0 lg:top-3 z-20 h-16 lg:mx-5 lg:rounded-2xl liquid-glass border-x-0 border-t-0 lg:border px-4 lg:px-5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="sticky top-0 lg:static z-20 shrink-0 safe-header-wrap lg:px-5">
+          <header className="h-14 sm:h-16 lg:rounded-2xl liquid-glass border-x-0 border-t-0 lg:border px-2.5 sm:px-4 lg:px-5 flex items-center justify-between gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {/* Live Clock + Date */}
-            <div className="flex items-baseline gap-2 shrink-0">
+            <div className="flex items-baseline gap-1.5 sm:gap-2 shrink-0">
               <span
                 className={`w-2 h-2 rounded-full self-center ${
                   sseConnected ? "bg-emerald-500" : "bg-stone-400"
                 }`}
                 title={sseConnected ? "Sincronizado en vivo con Siri" : "Conectando..."}
               />
-              <span className="num-tabular text-2xl lg:text-3xl font-extrabold tracking-tight">
+              <span className="num-tabular text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight">
                 {clockText || "--:--"}
               </span>
               {dateShort && (
@@ -283,7 +296,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <VoiceCommandButton />
             <KitchenYoutubeButton />
             <ActiveTimersBar />
@@ -291,7 +304,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setAmbientMode(true)}
-              className="min-h-[48px] min-w-[48px] px-3 rounded-2xl flex items-center justify-center gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 transition-colors"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[48px] sm:min-w-[48px] px-2 sm:px-3 rounded-2xl flex items-center justify-center gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 transition-colors"
               aria-label="Activar modo ambiente"
               title="Modo ambiente"
             >
@@ -299,10 +312,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="hidden xl:inline text-sm font-medium">Reposo</span>
             </button>
           </div>
-        </header>
+          </header>
+        </div>
 
         {/* Page Content */}
-        <main className="flex-1 p-3 sm:p-4 lg:px-5 lg:pt-6 lg:pb-3 pb-24 max-w-[1600px] w-full mx-auto">
+        <main
+          className={`flex-1 p-3 sm:p-4 lg:px-5 lg:pt-3.5 lg:pb-3 pb-24 max-w-[1600px] w-full mx-auto ${
+            isHome ? "lg:min-h-0 lg:overflow-hidden flex flex-col" : ""
+          }`}
+        >
           {children}
         </main>
       </div>

@@ -19,6 +19,12 @@ html.dark {
   color-scheme: dark;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--background);
   background-image:
@@ -53,6 +59,16 @@ a:active {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.safe-header-wrap {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@media (min-width: 1024px) {
+  .safe-header-wrap {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  }
 }
 
 /* iOS Liquid Glass base surfaces (Light Mode) */

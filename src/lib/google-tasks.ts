@@ -33,7 +33,7 @@ export async function buildGoogleAuthUrl(redirectUri: string): Promise<string | 
     prompt: "consent",
     scope: [
       "https://www.googleapis.com/auth/tasks",
-      "https://www.googleapis.com/auth/calendar.readonly",
+      "https://www.googleapis.com/auth/calendar.events",
     ].join(" "),
   });
 
@@ -85,7 +85,7 @@ export async function exchangeGoogleCode(
   return { ok: true };
 }
 
-async function getValidAccessToken(): Promise<string | null> {
+export async function getValidAccessToken(): Promise<string | null> {
   const s = await getAllSettings();
   if (!s.google_client_id || !s.google_client_secret || !s.google_refresh_token) {
     return null;

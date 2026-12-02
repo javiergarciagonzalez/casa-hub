@@ -50,10 +50,10 @@ export function ActiveTimersBar() {
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="min-h-[48px] px-3.5 rounded-xl bg-rose-600 text-white font-semibold text-sm flex items-center gap-2 animate-pulse shadow-sm"
+          className="min-h-[44px] sm:min-h-[48px] px-2.5 sm:px-3.5 rounded-xl bg-rose-600 text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 animate-pulse shadow-sm"
         >
-          <BellRing className="w-5 h-5 shrink-0" />
-          <span className="truncate max-w-[140px]">
+          <BellRing className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+          <span className="truncate max-w-[85px] sm:max-w-[140px]">
             ¡Listo! {finishedTimers[0].label}
           </span>
         </button>
@@ -61,9 +61,9 @@ export function ActiveTimersBar() {
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="min-h-[48px] px-3.5 rounded-xl bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19] font-semibold text-sm flex items-center gap-2 shadow-sm"
+          className="min-h-[44px] sm:min-h-[48px] px-2.5 sm:px-3.5 rounded-xl bg-stone-900 text-white dark:bg-[#B6EADA] dark:text-[#060b19] font-semibold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-sm"
         >
-          <Timer className="w-5 h-5 shrink-0" />
+          <Timer className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
           <span className="num-tabular">{formatCountdown(nextRunning.remainingSeconds)}</span>
           {timers.length > 1 && (
             <span className="px-1.5 py-0.5 text-xs rounded-md bg-white/20 dark:bg-[#060b19]/15 num-tabular">
@@ -75,7 +75,7 @@ export function ActiveTimersBar() {
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="min-h-[48px] px-3 rounded-xl bg-stone-100 text-stone-700 hover:bg-stone-200 transition-colors flex items-center gap-2 text-sm font-medium"
+          className="min-h-[44px] min-w-[44px] sm:min-h-[48px] px-2.5 sm:px-3 rounded-xl bg-stone-100 text-stone-700 hover:bg-stone-200 transition-colors flex items-center justify-center gap-2 text-sm font-medium"
           aria-label="Abrir temporizadores"
         >
           <Timer className="w-5 h-5" />

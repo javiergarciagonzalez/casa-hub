@@ -1,22 +1,18 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import {
   ChevronLeft,
   ChevronRight,
   Copy,
   ShoppingCart,
   Plus,
-  ChefHat,
-  Trash2,
-  X,
-  Search,
   Utensils,
 } from "lucide-react";
 import type { MealPlanDTO, MealSlot } from "@/lib/repos/meals";
-import type { RecipeDTO } from "@/lib/repos/recipes";
+import type { RecommendedRecipeDTO } from "@/lib/recipe-recommender";
 import { getTodayIsoDate } from "@/lib/formatters";
+import { MealRecipePickerModal } from "@/components/MealRecipePickerModal";
 
 const SLOTS: Array<{ key: MealSlot; label: string }> = [
   { key: "breakfast", label: "Desayuno" },
@@ -42,7 +38,7 @@ function toIso(date: Date): string {
 export default function MealsPage() {
   const [weekStart, setWeekStart] = useState<Date>(() => getMondayOfWeek(new Date()));
   const [meals, setMeals] = useState<MealPlanDTO[]>([]);
-  const [recipes, setRecipes] = useState<RecipeDTO[]>([]);
+  const [recipes, setRecipes] = useState<RecommendedRecipeDTO[]>([]);
   const [toast, setToast] = useState("");
 
   // Modal state
@@ -51,7 +47,6 @@ export default function MealsPage() {
     slot: MealSlot;
     existing?: MealPlanDTO;
   } | null>(null);
-  const [recipeSearch, setRecipeSearch] = useState("");
   const [customTitle, setCustomTitle] = useState("");
   const [servings, setServings] = useState(2);
 
@@ -83,9 +78,9 @@ export default function MealsPage() {
   }, [startIso, endIso]);
 
   const loadRecipes = useCallback(async () => {
-    const res = await fetch("/api/recipes", { cache: "no-store" });
+    const res = await fetch("/api/recipes/recommend", { cache: "no-store" });
     if (res.ok) {
-      setRecipes((await res.json()) as RecipeDTO[]);
+      setRecipes((await res.json()) as RecommendedRecipeDTO[]);
     }
   }, []);
 
@@ -145,10 +140,9 @@ export default function MealsPage() {
     setEditingSlot({ date, slot, existing });
     setCustomTitle(existing?.custom_title || "");
     setServings(existing?.servings || 2);
-    setRecipeSearch("");
   };
 
-  const handleAssignRecipe = async (recipe: RecipeDTO) => {
+  const handleAssignRecipe = async (recipe: RecommendedRecipeDTO) => {
     if (!editingSlot) return;
     await fetch("/api/meals", {
       method: "POST",
@@ -164,9 +158,8 @@ export default function MealsPage() {
     void loadMeals();
   };
 
-  const handleSaveCustom = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingSlot || !customTitle.trim()) return;
+  const handleQuickCustomText = async (title: string) => {
+    if (!editingSlot || !title.trim()) return;
     await fetch("/api/meals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -174,7 +167,7 @@ export default function MealsPage() {
         plan_date: editingSlot.date,
         meal_slot: editingSlot.slot,
         recipe_id: null,
-        custom_title: customTitle.trim(),
+        custom_title: title.trim(),
         servings,
       }),
     });
@@ -182,9 +175,27 @@ export default function MealsPage() {
     void loadMeals();
   };
 
+  const handleSaveCustom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await handleQuickCustomText(customTitle);
+  };
+
   const handleRemoveMeal = async (id: number) => {
-    await fetch(`/api/meals/${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/meals/${id}`, { method: "DELETE" });
     setEditingSlot(null);
+    if (res.ok) {
+      const data = (await res.json().catch(() => ({}))) as {
+        removedFromShoppingCount?: number;
+        updatedShoppingCount?: number;
+      };
+      const totalChanged =
+        (data.removedFromShoppingCount ?? 0) + (data.updatedShoppingCount ?? 0);
+      if (totalChanged > 0) {
+        showToast(
+          `Plato quitado · ${totalChanged} ingrediente(s) actualizados en la compra`
+        );
+      }
+    }
     void loadMeals();
   };
 
@@ -202,12 +213,6 @@ export default function MealsPage() {
     });
     void loadMeals();
   };
-
-  const filteredRecipes = useMemo(() => {
-    if (!recipeSearch.trim()) return recipes;
-    const q = recipeSearch.toLowerCase().trim();
-    return recipes.filter((r) => r.title.toLowerCase().includes(q));
-  }, [recipes, recipeSearch]);
 
   return (
     <div className="flex flex-col gap-4 lg:h-[calc(100dvh-6.25rem)]">
@@ -336,29 +341,29 @@ export default function MealsPage() {
                   ) : (
                     <div
                       key={slot.key}
-                      className="flex-1 min-h-[96px] w-full p-2.5 rounded-2xl border border-dashed border-stone-200/80 flex flex-col justify-between gap-2 overflow-hidden"
+                      className="flex-1 min-h-[112px] w-full p-2 rounded-2xl border border-dashed border-stone-200/80 flex flex-col gap-1.5 overflow-hidden"
                     >
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500 px-0.5 truncate">
+                      <span className="shrink-0 text-[11px] font-extrabold uppercase tracking-wider text-stone-500 px-0.5 truncate">
                         {slot.label}
                       </span>
-                      <div className="grid grid-cols-2 gap-1.5 w-full mt-auto">
+                      <div className="flex-1 min-h-0 grid grid-rows-2 gap-1.5 w-full">
                         <button
                           type="button"
                           onClick={() => openSlotModal(day.iso, slot.key, meal)}
-                          className="min-w-0 min-h-[44px] px-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold flex items-center justify-center gap-1"
-                          title={`Añadir ${slot.label}`}
+                          className="min-h-[36px] w-full px-2 py-1 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold leading-tight text-center flex items-center justify-center gap-1.5 transition-colors"
+                          title={`Añadir receta (${slot.label})`}
                         >
                           <Plus className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">Añadir</span>
+                          <span>Añadir receta</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleQuickEatingOut(day.iso, slot.key)}
-                          className="min-w-0 min-h-[44px] px-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-center gap-1"
-                          title="Marcar Fuera de casa"
+                          className="min-h-[36px] w-full px-2 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 text-xs font-bold leading-tight text-center flex items-center justify-center gap-1.5 transition-colors"
+                          title="Marcar Comer fuera"
                         >
                           <Utensils className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">Fuera</span>
+                          <span>Comer fuera</span>
                         </button>
                       </div>
                     </div>
@@ -372,140 +377,19 @@ export default function MealsPage() {
 
       {/* Slot Assignment Modal */}
       {editingSlot && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-          onClick={() => setEditingSlot(null)}
-        >
-          <div
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-white border border-stone-200/80 p-6 space-y-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold">
-                  {SLOTS.find((s) => s.key === editingSlot.slot)?.label} ·{" "}
-                  {editingSlot.date}
-                </h3>
-                {editingSlot.existing && (
-                  <p className="text-sm text-stone-500">
-                    Actual:{" "}
-                    {editingSlot.existing.recipe?.title ||
-                      editingSlot.existing.custom_title}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingSlot(null)}
-                className="min-h-[48px] min-w-[48px] rounded-xl bg-stone-100 flex items-center justify-center"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Quick actions if already assigned */}
-            {editingSlot.existing && (
-              <div className="flex gap-2">
-                {editingSlot.existing.recipe_id && (
-                  <Link
-                    href={`/recipes?cook=${editingSlot.existing.recipe_id}`}
-                    className="flex-1 min-h-[48px] rounded-2xl btn-primary font-semibold text-sm flex items-center justify-center gap-2"
-                  >
-                    <ChefHat className="w-4 h-4" />
-                    Abrir Modo Cocina
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void handleRemoveMeal(editingSlot.existing!.id)}
-                  className="min-h-[48px] px-4 rounded-2xl bg-rose-500/15 text-rose-600 font-semibold text-sm flex items-center gap-2"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Quitar
-                </button>
-              </div>
-            )}
-
-            {/* Servings selector */}
-            <div className="flex items-center justify-between rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 px-4 py-2.5">
-              <span className="text-sm font-semibold">Raciones</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setServings((s) => Math.max(1, s - 1))}
-                  className="w-10 h-10 rounded-xl bg-white dark:bg-[#162647] font-bold"
-                >
-                  -
-                </button>
-                <span className="w-8 text-center font-bold num-tabular">
-                  {servings}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setServings((s) => s + 1)}
-                  className="w-10 h-10 rounded-xl bg-white dark:bg-[#162647] font-bold"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            {/* Free text form */}
-            <form onSubmit={handleSaveCustom} className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                Texto libre (ej: Sobras, Cena fuera)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={customTitle}
-                  onChange={(e) => setCustomTitle(e.target.value)}
-                  placeholder="Escribir comida..."
-                  className="flex-1 min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
-                />
-                <button
-                  type="submit"
-                  className="min-h-[48px] px-4 rounded-xl btn-primary font-semibold text-sm"
-                >
-                  Guardar
-                </button>
-              </div>
-            </form>
-
-            {/* Recipe picker */}
-            <div className="space-y-2.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-stone-500 block">
-                O elegir receta del recetario
-              </label>
-              <div className="relative">
-                <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={recipeSearch}
-                  onChange={(e) => setRecipeSearch(e.target.value)}
-                  placeholder="Buscar receta..."
-                  className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
-                />
-              </div>
-
-              <div className="max-h-56 overflow-y-auto space-y-1.5">
-                {filteredRecipes.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => void handleAssignRecipe(r)}
-                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-stone-50 dark:bg-[#0a1326] hover:bg-stone-100 border border-stone-200/80 text-left flex items-center justify-between gap-2"
-                  >
-                    <span className="font-semibold text-sm truncate">{r.title}</span>
-                    <span className="text-xs text-stone-500 num-tabular shrink-0">
-                      {r.prep_minutes + r.cook_minutes}m
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+        <MealRecipePickerModal
+          editingSlot={editingSlot}
+          recipes={recipes}
+          servings={servings}
+          setServings={setServings}
+          customTitle={customTitle}
+          setCustomTitle={setCustomTitle}
+          onClose={() => setEditingSlot(null)}
+          onAssignRecipe={handleAssignRecipe}
+          onSaveCustom={handleSaveCustom}
+          onQuickCustomText={handleQuickCustomText}
+          onRemoveMeal={handleRemoveMeal}
+        />
       )}
     </div>
   );

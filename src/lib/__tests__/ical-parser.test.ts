@@ -31,4 +31,27 @@ describe("iCal (.ics) Parser", () => {
     expect(events[1].title).toBe("Cita veterinarioNeo");
     expect(events[1].location).toBe("Clínica Norte");
   });
+
+  it("includes multi-day events that started before startDate and overlap the range", () => {
+    const sampleIcs = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "BEGIN:VEVENT",
+      "UID:ev-multiday",
+      "SUMMARY:Viaje largo",
+      "DTSTART;VALUE=DATE:20261120",
+      "DTEND;VALUE=DATE:20261125",
+      "END:VEVENT",
+      "BEGIN:VEVENT",
+      "UID:ev-before",
+      "SUMMARY:Evento pasado",
+      "DTSTART;VALUE=DATE:20261120",
+      "DTEND;VALUE=DATE:20261122",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    const events = parseIcsEvents(sampleIcs, "2026-11-22", "2026-11-30");
+    expect(events.map((e) => e.uid)).toEqual(["ev-multiday"]);
+  });
 });

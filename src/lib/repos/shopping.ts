@@ -151,3 +151,41 @@ export function clearCheckedShoppingItems(db: CasaHubDb = getDb()): number {
   }
   return toDelete.length;
 }
+
+export function replacePendingShoppingItems(
+  newItems: Array<{
+    name: string;
+    quantity?: string;
+    aisle?: string;
+    image_url?: string | null;
+  }>,
+  db: CasaHubDb = getDb()
+): ShoppingItem[] {
+  const now = new Date().toISOString();
+
+  return db.transaction((tx) => {
+    tx.delete(shoppingItems).where(eq(shoppingItems.is_checked, 0)).run();
+
+    const inserted: ShoppingItem[] = [];
+    for (const item of newItems) {
+      const cleanName = item.name.trim();
+      if (!cleanName) continue;
+      const row = tx
+        .insert(shoppingItems)
+        .values({
+          name: cleanName,
+          quantity: item.quantity?.trim() || "1 ud",
+          aisle: item.aisle?.trim() || guessAisle(cleanName),
+          is_checked: 0,
+          is_staple: 0,
+          image_url: item.image_url ?? null,
+          created_at: now,
+          updated_at: now,
+        })
+        .returning()
+        .get();
+      inserted.push(row);
+    }
+    return inserted;
+  });
+}

@@ -33,7 +33,7 @@ export function KitchenYoutubeButton() {
     <button
       type="button"
       onClick={() => openYoutube()}
-      className={`min-h-[48px] min-w-[48px] px-3.5 rounded-2xl flex items-center justify-center gap-2 border transition-all ${
+      className={`min-h-[44px] min-w-[44px] sm:min-h-[48px] sm:min-w-[48px] px-2.5 sm:px-3.5 rounded-2xl flex items-center justify-center gap-2 border transition-all ${
         youtube.open
           ? "bg-rose-600 text-white border-rose-500 shadow-md shadow-rose-600/25"
           : "bg-rose-500/12 hover:bg-rose-500/20 border-rose-500/25 text-rose-700 dark:text-rose-300"

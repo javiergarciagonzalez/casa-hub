@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { initDatabase } from "@/db";
 import {
+  deleteMealPlanAndSyncShopping,
   listMealsByRange,
   sendMealsToShopping,
   upsertMealPlan,
@@ -46,6 +47,18 @@ describe("Meals Repository", () => {
     const patatas = items.find((i) => i.name.toLowerCase() === "patatas");
     expect(patatas).toBeDefined();
     expect(patatas?.is_checked).toBe(0);
+
+    // Delete meal and verify shopping list removes/updates its ingredients
+    const syncRes = deleteMealPlanAndSyncShopping(updated.id, db);
+    expect(syncRes.deleted).toBe(true);
+    expect(syncRes.removedCount).toBeGreaterThanOrEqual(1);
+
+    const afterItems = listShoppingItems(db).items;
+    expect(
+      afterItems.find(
+        (i) => i.name.toLowerCase() === "patatas" && i.is_checked === 0
+      )
+    ).toBeUndefined();
 
     sqlite.close();
   });
