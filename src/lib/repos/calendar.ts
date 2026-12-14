@@ -5,6 +5,7 @@ import {
   hiddenIcalEvents,
   icalFeeds,
   members,
+  settings,
   type IcalFeed,
 } from "@/db/schema";
 import { parseIcsEvents, type ParsedIcsEvent } from "@/lib/ical-parser";
@@ -192,7 +193,14 @@ export async function listUnifiedCalendarEvents(
     memberId: number | null;
   }> = [];
 
-  if (!memberId) {
+  const showPrimarySetting = db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, "google_show_primary_calendar"))
+    .get();
+  const showPrimaryCalendar = showPrimarySetting?.value === "true";
+
+  if (!memberId && showPrimaryCalendar) {
     googleTargets.push({
       calendarId: "primary",
       sourceName: "Google Calendar",
@@ -455,4 +463,43 @@ export function hideIcalEvent(
     .onConflictDoNothing()
     .run();
   icalCache.delete(feedId);
+}
+
+/**
+ * Resolves the target Google Calendar ID for creating/syncing local events.
+ * Respects `google_default_calendar_id` if configured; otherwise falls back to
+ * `"primary"` if personal calendar is enabled, or the first enabled Google iCal feed.
+ */
+export function resolveDefaultGoogleCalendarId(
+  db: CasaHubDb = getDb()
+): string {
+  const configured = db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, "google_default_calendar_id"))
+    .get();
+  if (configured?.value?.trim()) {
+    return configured.value.trim();
+  }
+
+  const showPrimary = db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, "google_show_primary_calendar"))
+    .get();
+  if (showPrimary?.value === "true") {
+    return "primary";
+  }
+
+  const enabledFeeds = db
+    .select()
+    .from(icalFeeds)
+    .where(eq(icalFeeds.is_enabled, 1))
+    .all();
+  for (const feed of enabledFeeds) {
+    const calId = extractGoogleCalendarIdFromIcalUrl(feed.url);
+    if (calId) return calId;
+  }
+
+  return "primary";
 }

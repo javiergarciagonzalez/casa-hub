@@ -203,7 +203,8 @@ export function buildGoogleEventPayload(input: GoogleCalendarEventInput) {
 }
 
 export async function createGoogleCalendarEvent(
-  input: GoogleCalendarEventInput
+  input: GoogleCalendarEventInput,
+  calendarId = "primary"
 ): Promise<GoogleCalendarSyncResult> {
   const token = await getValidAccessToken();
   if (!token) {
@@ -212,7 +213,9 @@ export async function createGoogleCalendarEvent(
 
   try {
     const res = await fetch(
-      "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
+        calendarId
+      )}/events`,
       {
         method: "POST",
         headers: {

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { initDatabase } from "@/db";
+import { settings } from "@/db/schema";
+import * as googleCalendar from "@/lib/google-calendar";
 import {
   createIcalFeed,
   createLocalEvent,
@@ -7,6 +9,7 @@ import {
   getLocalEventById,
   hideIcalEvent,
   listUnifiedCalendarEvents,
+  resolveDefaultGoogleCalendarId,
   updateLocalEvent,
 } from "../calendar";
 
@@ -140,5 +143,94 @@ describe("Calendar Repository", () => {
       fetchSpy.mockRestore();
       sqlite.close();
     }
+  });
+
+  it("only queries Google primary calendar when google_show_primary_calendar is true", async () => {
+    const { db, sqlite } = initDatabase(":memory:");
+    createIcalFeed(
+      {
+        name: "Familia",
+        url: "https://calendar.google.com/calendar/ical/family123%40group.calendar.google.com/private-abc/basic.ics",
+      },
+      db
+    );
+
+    const googleSpy = vi
+      .spyOn(googleCalendar, "listGoogleCalendarEvents")
+      .mockImplementation(async (_start, _end, calendarId = "primary") => [
+        {
+          id: `ev-${calendarId}`,
+          calendarId,
+          title: calendarId === "primary" ? "Personal" : "Familia",
+          start_at: "2026-12-15T10:00:00",
+          end_at: "2026-12-15T11:00:00",
+          all_day: false,
+          location: null,
+          notes: null,
+        },
+      ]);
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("BEGIN:VCALENDAR\r\nEND:VCALENDAR", { status: 200 }));
+
+    try {
+      const withoutPrimary = await listUnifiedCalendarEvents(
+        "2026-12-15",
+        "2026-12-15",
+        null,
+        db,
+        true
+      );
+      expect(withoutPrimary.map((e) => e.title)).toEqual(["Familia"]);
+
+      db.insert(settings)
+        .values({
+          key: "google_show_primary_calendar",
+          value: "true",
+          updated_at: new Date().toISOString(),
+        })
+        .run();
+
+      const withPrimary = await listUnifiedCalendarEvents(
+        "2026-12-15",
+        "2026-12-15",
+        null,
+        db,
+        true
+      );
+      expect(withPrimary.map((e) => e.title).sort()).toEqual(["Familia", "Personal"]);
+    } finally {
+      googleSpy.mockRestore();
+      fetchSpy.mockRestore();
+      sqlite.close();
+    }
+  });
+
+  it("resolves default Google calendar ID from settings or first Google iCal feed", () => {
+    const { db, sqlite } = initDatabase(":memory:");
+
+    expect(resolveDefaultGoogleCalendarId(db)).toBe("primary");
+
+    createIcalFeed(
+      {
+        name: "Familia",
+        url: "https://calendar.google.com/calendar/ical/family123%40group.calendar.google.com/private-abc/basic.ics",
+      },
+      db
+    );
+    expect(resolveDefaultGoogleCalendarId(db)).toBe(
+      "family123@group.calendar.google.com"
+    );
+
+    db.insert(settings)
+      .values({
+        key: "google_default_calendar_id",
+        value: "primary",
+        updated_at: new Date().toISOString(),
+      })
+      .run();
+    expect(resolveDefaultGoogleCalendarId(db)).toBe("primary");
+
+    sqlite.close();
   });
 });

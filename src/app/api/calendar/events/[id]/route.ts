@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   deleteLocalEvent,
   getLocalEventById,
+  resolveDefaultGoogleCalendarId,
   updateLocalEvent,
 } from "@/lib/repos/calendar";
 import {
@@ -46,15 +47,20 @@ export async function PATCH(
       return NextResponse.json({ error: "Evento no encontrado" }, { status: 404 });
     }
 
+    const targetCalendarId = resolveDefaultGoogleCalendarId();
     const googleSync = updated.google_event_id
-      ? await updateGoogleCalendarEvent(updated.google_event_id, {
-          title: updated.title,
-          start_at: updated.start_at,
-          end_at: updated.end_at,
-          all_day: updated.all_day,
-          location: updated.location,
-          notes: updated.notes,
-        })
+      ? await updateGoogleCalendarEvent(
+          updated.google_event_id,
+          {
+            title: updated.title,
+            start_at: updated.start_at,
+            end_at: updated.end_at,
+            all_day: updated.all_day,
+            location: updated.location,
+            notes: updated.notes,
+          },
+          targetCalendarId
+        )
       : { ok: false, skipped: true };
 
     return NextResponse.json({ ...updated, google_sync: googleSync });
@@ -86,7 +92,10 @@ export async function DELETE(
     }
     let googleDeleted: boolean | null = null;
     if (existing.google_event_id) {
-      googleDeleted = await deleteGoogleCalendarEvent(existing.google_event_id);
+      googleDeleted = await deleteGoogleCalendarEvent(
+        existing.google_event_id,
+        resolveDefaultGoogleCalendarId()
+      );
     }
     return NextResponse.json({ deleted: true, google_deleted: googleDeleted });
   } catch (error) {

@@ -101,6 +101,12 @@ export default function SettingsPage() {
   const [googleClientSecret, setGoogleClientSecret] = useState(
     settings.google_client_secret || ""
   );
+  const [googleShowPrimary, setGoogleShowPrimary] = useState(
+    settings.google_show_primary_calendar === "true"
+  );
+  const [googleDefaultCalendarId, setGoogleDefaultCalendarId] = useState(
+    settings.google_default_calendar_id || ""
+  );
   const googleConnected = Boolean(settings.google_refresh_token);
 
   // Mealie (NAS Recipe Server)
@@ -126,6 +132,8 @@ export default function SettingsPage() {
     setWifiSecurity(settings.wifi_security || "WPA");
     setGoogleClientId(settings.google_client_id || "");
     setGoogleClientSecret(settings.google_client_secret || "");
+    setGoogleShowPrimary(settings.google_show_primary_calendar === "true");
+    setGoogleDefaultCalendarId(settings.google_default_calendar_id || "");
     setMealieUrl(settings.mealie_url || "http://mealie:9000");
     setMealieToken(settings.mealie_api_token || "");
     setNewPin(settings.settings_pin || "");
@@ -626,6 +634,81 @@ export default function SettingsPage() {
               {googleConnected ? "Reconectar con Google" : "Conectar con Google →"}
             </button>
           )}
+        </div>
+
+        <div className="pt-2 border-t border-stone-200/70 space-y-3">
+          <label className="flex items-start gap-3 min-h-[48px] py-1 text-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={googleShowPrimary}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setGoogleShowPrimary(next);
+                void saveSettingsPatch(
+                  { google_show_primary_calendar: next ? "true" : "false" },
+                  next
+                    ? "Calendario personal de Google activado"
+                    : "Calendario personal de Google oculto"
+                );
+              }}
+              className="w-5 h-5 mt-0.5 shrink-0"
+            />
+            <span>
+              <span className="font-semibold block">
+                Mostrar eventos de mi calendario personal de Google (primary)
+              </span>
+              <span className="text-xs text-stone-500 block">
+                Si está desactivado, solo se mostrarán los calendarios añadidos arriba
+                (como Familia) y tus tareas de Google.
+              </span>
+            </span>
+          </label>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <label
+              htmlFor="google-default-calendar"
+              className="text-sm font-medium shrink-0"
+            >
+              Calendario destino al crear eventos:
+            </label>
+            <select
+              id="google-default-calendar"
+              value={googleDefaultCalendarId}
+              onChange={(e) => {
+                const next = e.target.value;
+                setGoogleDefaultCalendarId(next);
+                void saveSettingsPatch(
+                  { google_default_calendar_id: next },
+                  "Calendario destino actualizado"
+                );
+              }}
+              className="min-h-[48px] px-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm flex-1"
+            >
+              <option value="">
+                Automático (primer calendario externo / Familia)
+              </option>
+              {feeds
+                .map((feed) => {
+                  const match = feed.url.match(
+                    /^https?:\/\/calendar\.google\.com\/calendar\/ical\/([^/]+)\//i
+                  );
+                  if (!match?.[1]) return null;
+                  try {
+                    const calId = decodeURIComponent(match[1]);
+                    return { id: calId, name: feed.name };
+                  } catch {
+                    return { id: match[1], name: feed.name };
+                  }
+                })
+                .filter((item): item is { id: string; name: string } => item !== null)
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} ({item.id})
+                  </option>
+                ))}
+              <option value="primary">Calendario personal de Google (primary)</option>
+            </select>
+          </div>
         </div>
 
         <p className="text-xs text-stone-500">

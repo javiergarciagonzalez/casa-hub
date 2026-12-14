@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   createLocalEvent,
   listUnifiedCalendarEvents,
+  resolveDefaultGoogleCalendarId,
   updateLocalEvent,
 } from "@/lib/repos/calendar";
 import { createGoogleCalendarEvent } from "@/lib/google-calendar";
@@ -53,14 +54,18 @@ export async function POST(req: Request) {
       notes: body.notes ?? null,
     });
 
-    const googleSync = await createGoogleCalendarEvent({
-      title: created.title,
-      start_at: created.start_at,
-      end_at: created.end_at,
-      all_day: created.all_day,
-      location: created.location,
-      notes: created.notes,
-    });
+    const targetCalendarId = resolveDefaultGoogleCalendarId();
+    const googleSync = await createGoogleCalendarEvent(
+      {
+        title: created.title,
+        start_at: created.start_at,
+        end_at: created.end_at,
+        all_day: created.all_day,
+        location: created.location,
+        notes: created.notes,
+      },
+      targetCalendarId
+    );
 
     const finalRecord =
       googleSync.ok && googleSync.googleEventId
