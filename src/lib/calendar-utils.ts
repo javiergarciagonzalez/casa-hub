@@ -98,3 +98,80 @@ export function formatEventRangeSummary(ev: CalendarEventSpan): string {
   }
   return startFormatted;
 }
+
+function toLocalIsoDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function toLocalIsoDateTimeMinute(date: Date): string {
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return `${toLocalIsoDate(date)}T${hh}:${mm}`;
+}
+
+export function pickNextUpcomingEvent<T extends CalendarEventSpan>(
+  events: T[],
+  now: Date = new Date()
+): T | null {
+  if (!events || events.length === 0) return null;
+
+  const todayIso = toLocalIsoDate(now);
+  const nowMinute = toLocalIsoDateTimeMinute(now);
+
+  const upcoming = events.filter((ev) => {
+    const isAllDay = Boolean(ev.all_day) || ev.start_at.length <= 10;
+    if (isAllDay) {
+      const { endDay } = getEventInclusiveDateRange(ev);
+      return endDay >= todayIso;
+    }
+    const endRef =
+      ev.end_at && ev.end_at.length > 10
+        ? ev.end_at.slice(0, 16)
+        : ev.start_at.slice(0, 16);
+    return endRef >= nowMinute;
+  });
+
+  if (upcoming.length === 0) return null;
+
+  return [...upcoming].sort((a, b) => a.start_at.localeCompare(b.start_at))[0];
+}
+
+export function formatNextEventWhenLabel(
+  ev: CalendarEventSpan,
+  now: Date = new Date()
+): string {
+  const todayIso = toLocalIsoDate(now);
+  const tomorrowIso = addIsoDays(todayIso, 1);
+  const { startDay, endDay } = getEventInclusiveDateRange(ev);
+
+  const targetDay =
+    startDay <= todayIso && todayIso <= endDay ? todayIso : startDay;
+
+  let dayLabel: string;
+  if (targetDay === todayIso) {
+    dayLabel = "Hoy";
+  } else if (targetDay === tomorrowIso) {
+    dayLabel = "Mañana";
+  } else {
+    const [y, m, d] = targetDay.split("-").map(Number);
+    if (y && m && d) {
+      const dt = new Date(y, m - 1, d);
+      const formatted = dt
+        .toLocaleDateString("es-ES", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+        })
+        .replace(/\./g, "");
+      dayLabel = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    } else {
+      dayLabel = targetDay;
+    }
+  }
+
+  const timeLabel = formatEventDayTimeLabel(ev, targetDay);
+  return `${dayLabel} · ${timeLabel}`;
+}
