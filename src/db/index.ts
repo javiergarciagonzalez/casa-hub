@@ -349,24 +349,30 @@ export function seedDefaultData(sqlite: Database.Database): void {
       );
   }
 
-  // 7. Catálogo de recetas españolas (siembra idempotente por título)
-  const existingTitles = new Set(
-    (sqlite.prepare("SELECT title FROM recipes").all() as Array<{ title: string }>).map((r) =>
-      r.title.toLowerCase()
-    )
-  );
+  // 7. Catálogo de recetas españolas (siembra idempotente por título + backfill de fotos)
+  const existingRows = sqlite.prepare("SELECT id, title, image_url FROM recipes").all() as Array<{
+    id: number;
+    title: string;
+    image_url: string | null;
+  }>;
+  const existingByTitle = new Map(existingRows.map((r) => [r.title.toLowerCase(), r]));
   const insertCatalogRecipe = sqlite.prepare(
     `INSERT INTO recipes (
-      title, description, prep_minutes, cook_minutes, servings,
+      title, description, image_url, prep_minutes, cook_minutes, servings,
       meal_type, prep_effort, mood, cuisine,
       tags_json, ingredients_json, steps_json, is_favorite, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+  );
+  const updateCatalogImage = sqlite.prepare(
+    "UPDATE recipes SET image_url = ?, description = COALESCE(NULLIF(description, ''), ?) WHERE id = ?"
   );
   for (const item of SPANISH_RECIPES_CATALOG) {
-    if (!existingTitles.has(item.title.toLowerCase())) {
+    const existing = existingByTitle.get(item.title.toLowerCase());
+    if (!existing) {
       insertCatalogRecipe.run(
         item.title,
         item.description,
+        item.image_url ?? null,
         item.prep_minutes,
         item.cook_minutes,
         item.servings,
@@ -380,6 +386,8 @@ export function seedDefaultData(sqlite: Database.Database): void {
         now,
         now
       );
+    } else if (!existing.image_url && item.image_url) {
+      updateCatalogImage.run(item.image_url, item.description, existing.id);
     }
   }
 }
