@@ -18,6 +18,9 @@ import {
   Globe,
   BookmarkPlus,
   Share2,
+  Pencil,
+  Wand2,
+  Loader2,
 } from "lucide-react";
 import type { RecipeDTO } from "@/lib/repos/recipes";
 import type { RecommendedRecipeDTO } from "@/lib/recipe-recommender";
@@ -58,8 +61,14 @@ function RecipesContent() {
   const [discoverList, setDiscoverList] = useState<DiscoverRecipeDTO[]>([]);
   const [discoverLoading, setDiscoverLoading] = useState(false);
 
-  // Create / Import modal state
+  // Create / Edit / Import modal state
   const [formOpen, setFormOpen] = useState(false);
+  const [editingRecipeId, setEditingRecipeId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [aiInput, setAiInput] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const [importUrl, setImportUrl] = useState("");
   const [importError, setImportError] = useState("");
@@ -228,6 +237,7 @@ function RecipesContent() {
   }, [recipes, onlyFavs, query]);
 
   const openBlankForm = () => {
+    setEditingRecipeId(null);
     setTitle("");
     setImageUrl("");
     setDescription("");
@@ -239,6 +249,55 @@ function RecipesContent() {
     setStepsText("");
     setSourceUrl("");
     setFormOpen(true);
+  };
+
+  const openEditForm = (recipe: RecipeDTO) => {
+    setEditingRecipeId(recipe.id);
+    setTitle(recipe.title);
+    setImageUrl(recipe.image_url || "");
+    setDescription(recipe.description || "");
+    setPrepMinutes(recipe.prep_minutes);
+    setCookMinutes(recipe.cook_minutes);
+    setServings(recipe.servings);
+    setTagsText(recipe.tags.join(", "));
+    setIngredientsText(
+      recipe.ingredients
+        .map((i) =>
+          i.quantity !== null ? `${i.quantity} ${i.unit} ${i.name}`.trim() : i.name
+        )
+        .join("\n")
+    );
+    setStepsText(recipe.steps.map((s) => s.text).join("\n"));
+    setSourceUrl(recipe.source_url || "");
+    setFormOpen(true);
+  };
+
+  const handleAiGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!aiInput.trim() || aiLoading) return;
+    setAiLoading(true);
+    setAiError("");
+    try {
+      const res = await fetch("/api/recipes/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: aiInput.trim(), save: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAiError(data.error || "No se pudo generar la receta con AGY");
+        return;
+      }
+      setAiModalOpen(false);
+      setAiInput("");
+      setToastMsg(`Receta "${data.recipe?.title || "Nueva"}" creada con AGY.`);
+      window.setTimeout(() => setToastMsg(""), 3500);
+      void loadRecipes();
+    } catch {
+      setAiError("Error conectando con AGY");
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   const runUrlImport = async (saveDirectly: boolean) => {
@@ -335,26 +394,35 @@ function RecipesContent() {
         return m ? { text, timerMinutes: Number(m[1]) } : { text };
       });
 
-    const res = await fetch("/api/recipes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: title.trim(),
-        image_url: imageUrl.trim() || null,
-        description: description.trim() || null,
-        source_url: sourceUrl || null,
-        prep_minutes: prepMinutes,
-        cook_minutes: cookMinutes,
-        servings,
-        tags,
-        ingredients,
-        steps,
-      }),
-    });
+    const isEdit = editingRecipeId !== null;
+    const res = await fetch(
+      isEdit ? `/api/recipes/${editingRecipeId}` : "/api/recipes",
+      {
+        method: isEdit ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          image_url: imageUrl.trim() || null,
+          description: description.trim() || null,
+          source_url: sourceUrl || null,
+          prep_minutes: prepMinutes,
+          cook_minutes: cookMinutes,
+          servings,
+          tags,
+          ingredients,
+          steps,
+        }),
+      }
+    );
 
     if (res.ok) {
       setFormOpen(false);
-      setToastMsg(`Receta "${title.trim()}" guardada en tu recetario.`);
+      setEditingRecipeId(null);
+      setToastMsg(
+        isEdit
+          ? `Receta "${title.trim()}" actualizada.`
+          : `Receta "${title.trim()}" guardada en tu recetario.`
+      );
       window.setTimeout(() => setToastMsg(""), 3500);
       void loadRecipes();
     }
@@ -421,6 +489,7 @@ function RecipesContent() {
   };
 
   const handleDelete = async (id: number) => {
+    setConfirmDeleteId(null);
     setRecipes((prev) => prev.filter((r) => r.id !== id));
     await fetch(`/api/recipes/${id}`, { method: "DELETE" });
   };
@@ -458,6 +527,17 @@ function RecipesContent() {
         </div>
 
         <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setAiError("");
+              setAiModalOpen(true);
+            }}
+            className="min-h-[52px] px-4 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-900 dark:text-amber-200 border border-amber-500/35 font-bold text-sm flex items-center gap-2"
+          >
+            <Wand2 className="w-5 h-5" />
+            Crear con AGY
+          </button>
           <button
             type="button"
             onClick={() => setImportOpen(true)}
@@ -604,6 +684,18 @@ function RecipesContent() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
+                        openEditForm(recipe);
+                      }}
+                      className="min-h-[48px] min-w-[48px] rounded-2xl bg-stone-100 text-stone-700 flex items-center justify-center"
+                      aria-label={`Editar ${recipe.title}`}
+                      title="Editar receta"
+                    >
+                      <Pencil className="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
                         void handleShareRecipe(recipe);
                       }}
                       className="min-h-[48px] min-w-[48px] rounded-2xl bg-stone-100 text-stone-700 flex items-center justify-center"
@@ -611,17 +703,30 @@ function RecipesContent() {
                     >
                       <Share2 className="w-5 h-5" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleDelete(recipe.id);
-                      }}
-                      className="min-h-[48px] min-w-[48px] rounded-2xl bg-stone-100 text-rose-600 flex items-center justify-center"
-                      aria-label={`Eliminar ${recipe.title}`}
-                    >
-                      <Trash2 className="w-5 h-5" />
-                    </button>
+                    {confirmDeleteId === recipe.id ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleDelete(recipe.id);
+                        }}
+                        className="min-h-[48px] px-3 rounded-2xl bg-rose-600 text-white font-bold text-xs flex items-center justify-center shrink-0"
+                      >
+                        ¿Borrar?
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setConfirmDeleteId(recipe.id);
+                        }}
+                        className="min-h-[48px] min-w-[48px] rounded-2xl bg-stone-100 text-rose-600 flex items-center justify-center"
+                        aria-label={`Eliminar ${recipe.title}`}
+                      >
+                        <Trash2 className="w-5 h-5" />
+                      </button>
+                    )}
                   </div>
                 </article>
               ))}
@@ -842,7 +947,9 @@ function RecipesContent() {
             className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white border border-stone-200/80 p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold">Añadir receta</h3>
+              <h3 className="text-xl font-bold">
+                {editingRecipeId !== null ? "Editar receta" : "Añadir receta"}
+              </h3>
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
@@ -956,6 +1063,67 @@ function RecipesContent() {
             >
               <Sparkles className="w-4 h-4" />
               Guardar en el recetario
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* AGY AI Recipe Generator / Reel Importer Modal */}
+      {aiModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => !aiLoading && setAiModalOpen(false)}
+        >
+          <form
+            onSubmit={handleAiGenerate}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#0f1b33] border border-stone-200/80 dark:border-[#1e3358] p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Wand2 className="w-5 h-5 text-amber-500" />
+                <h3 className="text-lg font-bold">Crear o Importar con AGY</h3>
+              </div>
+              <button
+                type="button"
+                disabled={aiLoading}
+                onClick={() => setAiModalOpen(false)}
+                className="min-h-[44px] min-w-[44px] rounded-xl bg-stone-100 dark:bg-[#162647] flex items-center justify-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-stone-500 dark:text-[#9bb3cc]">
+              Pega un enlace de Instagram/TikTok/YouTube/web o escribe una idea (ej:{" "}
+              <em>&quot;Cena rápida con calabacín y pollo en airfryer&quot;</em>).
+            </p>
+            <textarea
+              rows={3}
+              required
+              value={aiInput}
+              onChange={(e) => setAiInput(e.target.value)}
+              placeholder="Pega un enlace o describe el plato..."
+              className="w-full p-3.5 rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+            />
+            {aiError && (
+              <p className="text-sm text-rose-600 font-medium">{aiError}</p>
+            )}
+            <button
+              type="submit"
+              disabled={aiLoading || !aiInput.trim()}
+              className="w-full min-h-[52px] rounded-2xl btn-primary font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {aiLoading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Creando receta con AGY...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-5 h-5" />
+                  Generar y guardar en recetario
+                </>
+              )}
             </button>
           </form>
         </div>

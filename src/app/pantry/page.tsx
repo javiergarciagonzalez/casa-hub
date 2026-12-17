@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Plus,
   Minus,
@@ -10,6 +11,7 @@ import {
   AlertTriangle,
   X,
   Camera,
+  Package,
 } from "lucide-react";
 import type { PantryItemDTO } from "@/lib/repos/pantry";
 import { FoodSearchAutocomplete } from "@/components/FoodSearchAutocomplete";
@@ -47,12 +49,19 @@ function getExpiryBadge(daysLeft: number | null) {
   };
 }
 
-export default function PantryPage() {
+function PantryContent() {
+  const searchParams = useSearchParams();
+  const scanParam = searchParams.get("scan");
+
   const [items, setItems] = useState<PantryItemDTO[]>([]);
   const [tab, setTab] = useState<FilterTab>("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const [tupperOpen, setTupperOpen] = useState(false);
+  const [tupperName, setTupperName] = useState("");
+  const [recentMealTitles, setRecentMealTitles] = useState<string[]>([]);
   const [toast, setToast] = useState("");
+  const [zeroPromptItem, setZeroPromptItem] = useState<PantryItemDTO | null>(null);
 
   // Form state
   const [name, setName] = useState("");
@@ -70,7 +79,24 @@ export default function PantryPage() {
   }, []);
 
   useEffect(() => {
+    if (scanParam === "1") {
+      setScanOpen(true);
+    }
+  }, [scanParam]);
+
+  useEffect(() => {
     void loadPantry();
+    const yesterday = addDaysToToday(-1);
+    const today = addDaysToToday(0);
+    fetch(`/api/meals?start=${yesterday}&end=${today}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((meals: Array<{ recipe?: { title: string } | null; custom_title?: string | null }>) => {
+        const titles = meals
+          .map((m) => m.recipe?.title || m.custom_title || "")
+          .filter(Boolean);
+        setRecentMealTitles(Array.from(new Set(titles)));
+      })
+      .catch(() => {});
     const onVoiceUpdate = () => {
       void loadPantry();
     };
@@ -101,7 +127,58 @@ export default function PantryPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ quantity: nextQty }),
     });
+    if (nextQty === 0) {
+      setZeroPromptItem(item);
+    }
     void loadPantry();
+  };
+
+  const handleSetStockLevel = async (
+    item: PantryItemDTO,
+    level: "ok" | "low" | "empty"
+  ) => {
+    if (level === "empty") {
+      setZeroPromptItem(item);
+    }
+    setItems((prev) =>
+      prev.map((i) =>
+        i.id === item.id
+          ? { ...i, stock_level: level, quantity: level === "empty" ? 0 : Math.max(1, i.quantity) }
+          : i
+      )
+    );
+    await fetch(`/api/pantry/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        stock_level: level,
+        ...(level === "empty" ? { quantity: 0 } : item.quantity <= 0 ? { quantity: 1 } : {}),
+      }),
+    });
+    void loadPantry();
+  };
+
+  const handleSaveTupper = async (titleToSave: string) => {
+    const clean = titleToSave.trim();
+    if (!clean) return;
+    const res = await fetch("/api/pantry", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: clean.toLowerCase().startsWith("tupper") ? clean : `Tupper: ${clean}`,
+        location: "fridge",
+        quantity: 1,
+        unit: "ud",
+        expiry_date: addDaysToToday(3),
+        stock_level: "ok",
+      }),
+    });
+    if (res.ok) {
+      setTupperName("");
+      setTupperOpen(false);
+      showToast(`Tupper guardado en nevera (caduca en 3 días)`);
+      void loadPantry();
+    }
   };
 
   const handleSendToShopping = async (item: PantryItemDTO) => {
@@ -183,6 +260,14 @@ export default function PantryPage() {
         <div className="flex flex-wrap gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => setTupperOpen(true)}
+            className="min-h-[54px] px-4 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-900 dark:text-amber-200 border border-amber-500/35 font-bold text-sm flex items-center justify-center gap-2"
+          >
+            <Package className="w-5 h-5" />
+            Meter tupper
+          </button>
+          <button
+            type="button"
             onClick={() => setScanOpen(true)}
             className="min-h-[54px] px-5 rounded-2xl border border-stone-200/80 bg-white dark:bg-[#162647] dark:border-slate-700 font-bold text-sm flex items-center justify-center gap-2"
           >
@@ -203,6 +288,36 @@ export default function PantryPage() {
       {toast && (
         <div className="rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-800 dark:text-emerald-200 px-4 py-3 font-semibold text-sm">
           {toast}
+        </div>
+      )}
+
+      {zeroPromptItem && (
+        <div className="rounded-2xl bg-rose-500/15 border border-rose-500/35 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm font-bold text-rose-900 dark:text-rose-200">
+            Se ha acabado <strong>{zeroPromptItem.name}</strong>. ¿Lo apuntamos a la compra y lo quitamos de la despensa?
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                const target = zeroPromptItem;
+                setZeroPromptItem(null);
+                await handleSendToShopping(target);
+                await handleDelete(target.id);
+              }}
+              className="min-h-[40px] px-4 rounded-xl bg-rose-600 text-white font-bold text-xs flex items-center gap-1.5"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              Sí, pasar a Compra
+            </button>
+            <button
+              type="button"
+              onClick={() => setZeroPromptItem(null)}
+              className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-[#162647] text-xs font-semibold"
+            >
+              Cerrar
+            </button>
+          </div>
         </div>
       )}
 
@@ -256,6 +371,39 @@ export default function PantryPage() {
                       {badge.text}
                     </span>
                   )}
+                </div>
+
+                {/* Traffic-light quick stock mode */}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { k: "ok", label: "🟢 Hay", activeCls: "bg-emerald-500/20 border-emerald-500 text-emerald-800 dark:text-emerald-200" },
+                      { k: "low", label: "🟡 Poco", activeCls: "bg-amber-500/20 border-amber-500 text-amber-800 dark:text-amber-200" },
+                      { k: "empty", label: "🔴 Agotado", activeCls: "bg-rose-500/20 border-rose-500 text-rose-800 dark:text-rose-200" },
+                    ] as const
+                  ).map((st) => {
+                    const currentLevel =
+                      item.quantity <= 0
+                        ? "empty"
+                        : item.stock_level === "low"
+                          ? "low"
+                          : "ok";
+                    const isActive = currentLevel === st.k;
+                    return (
+                      <button
+                        key={st.k}
+                        type="button"
+                        onClick={() => void handleSetStockLevel(item, st.k)}
+                        className={`min-h-[36px] rounded-xl border text-xs font-bold transition-colors ${
+                          isActive
+                            ? st.activeCls
+                            : "bg-stone-50 dark:bg-[#0a1326] border-stone-200/70 text-stone-500"
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -441,6 +589,82 @@ export default function PantryPage() {
           }
         }}
       />
+
+      {/* Quick Tupper / Leftovers Modal */}
+      {tupperOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setTupperOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl bg-white dark:bg-[#0f1b33] border border-stone-200/80 p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-bold">🍱 Meter tupper en nevera</h3>
+              <button
+                type="button"
+                onClick={() => setTupperOpen(false)}
+                className="min-h-[44px] min-w-[44px] rounded-xl bg-stone-100 dark:bg-[#162647] flex items-center justify-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-stone-500">
+              Se guardará en ❄️ Nevera con aviso automático de caducidad en <strong>3 días</strong>.
+            </p>
+            {recentMealTitles.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {recentMealTitles.map((title) => (
+                  <button
+                    key={title}
+                    type="button"
+                    onClick={() => void handleSaveTupper(title)}
+                    className="min-h-[44px] px-3.5 rounded-2xl bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-500/30 font-bold text-xs"
+                  >
+                    + {title}
+                  </button>
+                ))}
+              </div>
+            )}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSaveTupper(tupperName);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={tupperName}
+                onChange={(e) => setTupperName(e.target.value)}
+                placeholder="Ej: Lentejas, Pollo asado..."
+                className="flex-1 min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+              />
+              <button
+                type="submit"
+                className="min-h-[48px] px-5 rounded-xl btn-primary font-bold text-sm"
+              >
+                Guardar
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function PantryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="rounded-3xl bg-white border border-stone-200/80 p-10 text-center text-stone-500">
+          Cargando despensa...
+        </div>
+      }
+    >
+      <PantryContent />
+    </Suspense>
   );
 }

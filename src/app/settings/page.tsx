@@ -115,6 +115,15 @@ export default function SettingsPage() {
   );
   const [mealieToken, setMealieToken] = useState(settings.mealie_api_token || "");
 
+  // Optional NAS Integrations (Telegram, Home Assistant, Overseerr)
+  const [tgToken, setTgToken] = useState(settings.telegram_bot_token || "");
+  const [tgChatId, setTgChatId] = useState(settings.telegram_chat_id || "");
+  const [haUrl, setHaUrl] = useState(settings.ha_url || "");
+  const [haToken, setHaToken] = useState(settings.ha_token || "");
+  const [haEntities, setHaEntities] = useState(settings.ha_entities || "");
+  const [overseerrUrl, setOverseerrUrl] = useState(settings.overseerr_url || "");
+  const [overseerrKey, setOverseerrKey] = useState(settings.overseerr_api_key || "");
+
   // Security PIN
   const [newPin, setNewPin] = useState(settings.settings_pin || "");
   const [toast, setToast] = useState("");
@@ -136,6 +145,13 @@ export default function SettingsPage() {
     setGoogleDefaultCalendarId(settings.google_default_calendar_id || "");
     setMealieUrl(settings.mealie_url || "http://mealie:9000");
     setMealieToken(settings.mealie_api_token || "");
+    setTgToken(settings.telegram_bot_token || "");
+    setTgChatId(settings.telegram_chat_id || "");
+    setHaUrl(settings.ha_url || "");
+    setHaToken(settings.ha_token || "");
+    setHaEntities(settings.ha_entities || "");
+    setOverseerrUrl(settings.overseerr_url || "");
+    setOverseerrKey(settings.overseerr_api_key || "");
     setNewPin(settings.settings_pin || "");
   }, [settings]);
 
@@ -954,6 +970,91 @@ export default function SettingsPage() {
           </button>
         </section>
       </div>
+
+      {/* 7. Optional NAS Integrations (Telegram, Home Assistant, Overseerr) */}
+      <section className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-5 lg:p-6 space-y-4">
+        <div>
+          <h2 className="text-lg font-bold">Integraciones NAS (Opcional)</h2>
+          <p className="text-xs text-stone-500">
+            Conecta alertas de temporizadores por Telegram, sensores de Home Assistant y estrenos de Overseerr/Plex.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            type="password"
+            value={tgToken}
+            onChange={(e) => setTgToken(e.target.value)}
+            placeholder="Telegram Bot Token (opcional)"
+            className="min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+          />
+          <input
+            type="text"
+            value={tgChatId}
+            onChange={(e) => setTgChatId(e.target.value)}
+            placeholder="Telegram Chat ID (ej: -100...)"
+            className="min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+          />
+          <input
+            type="url"
+            value={haUrl}
+            onChange={(e) => setHaUrl(e.target.value)}
+            placeholder="Home Assistant URL (ej: http://192.168.1.100:8123)"
+            className="min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+          />
+          <input
+            type="password"
+            value={haToken}
+            onChange={(e) => setHaToken(e.target.value)}
+            placeholder="Home Assistant Long-Lived Token"
+            className="min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+          />
+        </div>
+        <input
+          type="text"
+          value={haEntities}
+          onChange={(e) => setHaEntities(e.target.value)}
+          placeholder="Entidades HA separadas por coma (ej: sensor.salon_temperatura, sensor.lavadora)"
+          className="w-full min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            type="url"
+            value={overseerrUrl}
+            onChange={(e) => setOverseerrUrl(e.target.value)}
+            placeholder="Overseerr URL (ej: http://overseerr:5055)"
+            className="min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+          />
+          <input
+            type="password"
+            value={overseerrKey}
+            onChange={(e) => setOverseerrKey(e.target.value)}
+            placeholder="Overseerr API Key"
+            className="min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            void saveSettingsPatch(
+              {
+                telegram_bot_token: tgToken.trim(),
+                telegram_chat_id: tgChatId.trim(),
+                ha_url: haUrl.trim(),
+                ha_token: haToken.trim(),
+                ha_entities: haEntities.trim(),
+                overseerr_url: overseerrUrl.trim(),
+                overseerr_api_key: overseerrKey.trim(),
+              },
+              "Integraciones NAS guardadas"
+            )
+          }
+          className="min-h-[48px] px-5 rounded-xl btn-primary font-semibold text-sm inline-flex items-center gap-2"
+        >
+          <Save className="w-4 h-4" />
+          Guardar integraciones
+        </button>
+      </section>
     </div>
   );
 }

@@ -1,9 +1,19 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { ShoppingCart, Check } from "lucide-react";
+import { ShoppingCart, Check, Mic, Plus } from "lucide-react";
 import { VisualProductThumb } from "@/components/VisualProductThumb";
+import { useWallHub } from "@/context/WallHubContext";
+
+const QUICK_OUT_ITEMS = [
+  { label: "Leche", emoji: "🥛", aisle: "lacteos", qty: "1 L" },
+  { label: "Huevos", emoji: "🥚", aisle: "lacteos", qty: "1 docena" },
+  { label: "Pan", emoji: "🍞", aisle: "panaderia", qty: "1 barra" },
+  { label: "Café", emoji: "☕", aisle: "despensa", qty: "1" },
+  { label: "Aguacates", emoji: "🥑", aisle: "fruta_verdura", qty: "2" },
+  { label: "Papel cocina", emoji: "🧻", aisle: "limpieza", qty: "1 pack" },
+];
 
 export interface ShoppingSummaryDTO {
   pendingCount: number;
@@ -19,12 +29,31 @@ export interface ShoppingSummaryDTO {
 interface ShoppingSummaryCardProps {
   shopping: ShoppingSummaryDTO;
   onCheckItem?: (id: number) => void;
+  onQuickAdd?: (item: { name: string; quantity: string; aisle: string }) => Promise<void> | void;
 }
 
 export function ShoppingSummaryCard({
   shopping,
   onCheckItem,
+  onQuickAdd,
 }: ShoppingSummaryCardProps) {
+  const { setVoiceModalOpen } = useWallHub();
+  const [addingName, setAddingName] = useState<string | null>(null);
+
+  const handleChipTap = async (chip: (typeof QUICK_OUT_ITEMS)[number]) => {
+    if (!onQuickAdd || addingName) return;
+    setAddingName(chip.label);
+    try {
+      await onQuickAdd({
+        name: chip.label,
+        quantity: chip.qty,
+        aisle: chip.aisle,
+      });
+    } finally {
+      setTimeout(() => setAddingName(null), 500);
+    }
+  };
+
   return (
     <section className="h-full rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-4 lg:p-5 flex flex-col gap-3 min-h-0">
       <div className="flex items-center justify-between">
@@ -41,6 +70,38 @@ export function ShoppingSummaryCard({
         >
           Ver todo →
         </Link>
+      </div>
+
+      {/* 1-Tap "Se acaba de gastar" Strip */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
+        <button
+          type="button"
+          onClick={() => setVoiceModalOpen(true)}
+          className="min-h-[38px] px-3 rounded-xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 shrink-0"
+        >
+          <Mic className="w-3.5 h-3.5" />
+          Dictar
+        </button>
+        {QUICK_OUT_ITEMS.map((chip) => {
+          const isAdding = addingName === chip.label;
+          return (
+            <button
+              key={chip.label}
+              type="button"
+              onClick={() => void handleChipTap(chip)}
+              className={`min-h-[38px] px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1 shrink-0 transition-colors ${
+                isAdding
+                  ? "bg-emerald-600 text-white border-emerald-600"
+                  : "bg-stone-50 dark:bg-[#0a1326] border-stone-200/80 hover:bg-stone-100"
+              }`}
+              title={`Añadir ${chip.label} a la compra`}
+            >
+              <span>{chip.emoji}</span>
+              <span>{chip.label}</span>
+              <Plus className="w-3 h-3 opacity-60" />
+            </button>
+          );
+        })}
       </div>
 
       {shopping.previewItems.length === 0 ? (

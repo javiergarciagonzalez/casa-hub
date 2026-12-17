@@ -4,6 +4,7 @@ import {
   findMatchingPantryItem,
   parseQuantityAndUnit,
 } from "@/lib/pantry-quick-add";
+import { callAgyAnalyze } from "@/lib/agy-client";
 import type { PantryItemDTO } from "@/lib/repos/pantry";
 
 export interface RawShoppingItem {
@@ -247,7 +248,78 @@ En tu despensa ya hay:
 ${JSON.stringify(pantryNames)}`;
 
   try {
-    // Pick an available Ollama model if configuredModel isn't installed
+    // 1. Try AGY first (fast, high quality Spanish culinary grouping)
+    const agySchema = {
+      type: "object",
+      properties: {
+        summary: { type: "string" },
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              quantity: { type: "string" },
+              aisle: { type: "string" },
+            },
+            required: ["name", "quantity", "aisle"],
+          },
+        },
+      },
+      required: ["summary", "items"],
+    };
+
+    const imageByNorm = new Map<string, string>();
+    for (const orig of items) {
+      if (orig.image_url) {
+        imageByNorm.set(normalizeIngredientKey(orig.name), orig.image_url);
+      }
+    }
+
+    const agyRes = await callAgyAnalyze<{
+      summary?: string;
+      items?: Array<{ name?: string; quantity?: string; aisle?: string }>;
+    }>({
+      prompt,
+      jsonSchema: agySchema,
+      timeoutMs: 25_000,
+    });
+
+    if (agyRes.ok && Array.isArray(agyRes.data?.items) && agyRes.data.items.length > 0) {
+      const cleanedAgy: OptimizedShoppingItem[] = agyRes.data.items
+        .filter((it) => typeof it?.name === "string" && it.name.trim().length > 0)
+        .map((it) => {
+          const cleanName = it.name!.trim();
+          const key = normalizeIngredientKey(cleanName);
+          const pantryMatch = findMatchingPantryItem(cleanName, pantryItems);
+          return {
+            name: cleanName,
+            quantity:
+              typeof it.quantity === "string" && it.quantity.trim()
+                ? it.quantity.trim()
+                : "1 ud",
+            aisle: sanitizeAisle(it.aisle, cleanName),
+            image_url: imageByNorm.get(key) ?? null,
+            in_pantry: pantryMatch
+              ? `${pantryMatch.quantity} ${pantryMatch.unit}`
+              : null,
+          };
+        });
+      if (cleanedAgy.length > 0) {
+        return {
+          originalCount: items.length,
+          optimizedCount: cleanedAgy.length,
+          summary:
+            typeof agyRes.data.summary === "string" && agyRes.data.summary.trim()
+              ? agyRes.data.summary.trim()
+              : `Lista optimizada con AGY (${items.length} → ${cleanedAgy.length} productos).`,
+          source: "ai",
+          items: cleanedAgy,
+        };
+      }
+    }
+
+    // 2. Fallback to local Ollama if AGY is unavailable
     let model = configuredModel;
     try {
       const tagsRes = await fetch(`${ollamaUrl}/api/tags`, {

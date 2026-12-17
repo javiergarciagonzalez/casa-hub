@@ -8,8 +8,14 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
+  Snowflake,
+  StickyNote,
+  CheckCircle2,
+  Film,
+  Home,
 } from "lucide-react";
 import { WallQuickActionsCard } from "@/components/dashboard/WallQuickActionsCard";
+import { ExpiryAlertBanner, type ExpiringItemDTO } from "@/components/dashboard/ExpiryAlertBanner";
 import {
   UpcomingEventsCard,
   type UpcomingEventDTO,
@@ -20,14 +26,37 @@ import {
 } from "@/components/dashboard/ShoppingSummaryCard";
 import type { MealPlanDTO } from "@/lib/repos/meals";
 
+interface PinnedNoteSummary {
+  id: number;
+  title: string;
+  content: string;
+  color: string;
+}
+
+interface PendingChoreSummary {
+  id: number;
+  title: string;
+}
+
 interface DashboardPayload {
   today: string;
   threeDayDates: string[];
   weekStart: string;
   weekEnd: string;
   weekMeals: MealPlanDTO[];
+  todayMeals?: Array<{
+    id: number;
+    meal_slot: string;
+    title: string;
+    recipe_id: number | null;
+    servings: number;
+  }>;
   upcomingEvents: UpcomingEventDTO[];
   shopping: ShoppingSummaryDTO;
+  expiringSoon?: ExpiringItemDTO[];
+  pinnedNotes?: PinnedNoteSummary[];
+  pendingChores?: PendingChoreSummary[];
+  freezerItems?: string[];
 }
 
 function shiftIsoDate(iso: string, days: number): string {
@@ -66,6 +95,10 @@ export default function HomePage() {
   const [customWeekMeals, setCustomWeekMeals] = useState<MealPlanDTO[] | null>(
     null
   );
+  const [homeStatus, setHomeStatus] = useState<{
+    ha?: { configured: boolean; entities: Array<{ entity_id: string; name: string; state: string; unit?: string }> };
+    overseerr?: { configured: boolean; items: Array<{ id: number; title: string; status: string }> };
+  } | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const loadDashboard = useCallback(async () => {
@@ -82,6 +115,12 @@ export default function HomePage() {
 
   useEffect(() => {
     void loadDashboard();
+    fetch("/api/integrations/home-status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((hs) => {
+        if (hs) setHomeStatus(hs);
+      })
+      .catch(() => {});
     const interval = window.setInterval(() => void loadDashboard(), 2 * 60 * 1000);
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
@@ -176,8 +215,132 @@ export default function HomePage() {
     void loadDashboard();
   };
 
+  const handleQuickAddShopping = async (item: {
+    name: string;
+    quantity: string;
+    aisle: string;
+  }) => {
+    await fetch("/api/shopping", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(item),
+    });
+    void loadDashboard();
+  };
+
+  const handleToggleQuickChore = async (choreId: number) => {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            pendingChores: (prev.pendingChores ?? []).filter((c) => c.id !== choreId),
+          }
+        : prev
+    );
+    await fetch(`/api/chores/${choreId}/toggle`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    void loadDashboard();
+  };
+
+  const contextualBanner = useMemo(() => {
+    const hour = new Date().getHours();
+    const todayMeals = data?.todayMeals ?? [];
+    const freezer = data?.freezerItems ?? [];
+    const mealText = todayMeals.map((m) => m.title.toLowerCase()).join(" ");
+    const defrostHint = freezer.find((f) => {
+      const words = f.toLowerCase().split(/\s+/).filter((w) => w.length >= 4);
+      return words.some((w) => mealText.includes(w));
+    });
+
+    const activeMeal =
+      hour >= 17
+        ? todayMeals.find((m) => m.meal_slot === "dinner" && m.recipe_id)
+        : todayMeals.find((m) => m.meal_slot === "lunch" && m.recipe_id) ||
+          todayMeals.find((m) => m.recipe_id);
+
+    return { hour, defrostHint, activeMeal };
+  }, [data?.todayMeals, data?.freezerItems]);
+
   return (
     <div className="flex flex-col gap-3 lg:flex-1 lg:h-full lg:min-h-0 lg:overflow-hidden">
+      {/* Contextual Top Strip: Expiry alerts, Defrost hint, Active Meal CTA, Pinned Note, Routine */}
+      {((data?.expiringSoon?.length ?? 0) > 0 ||
+        contextualBanner.defrostHint ||
+        contextualBanner.activeMeal ||
+        (data?.pinnedNotes?.length ?? 0) > 0 ||
+        (data?.pendingChores?.length ?? 0) > 0 ||
+        (homeStatus?.ha?.entities?.length ?? 0) > 0 ||
+        (homeStatus?.overseerr?.items?.length ?? 0) > 0) && (
+        <div className="shrink-0 flex flex-wrap items-center gap-2">
+          {(data?.expiringSoon?.length ?? 0) > 0 && (
+            <div className="flex-1 min-w-[260px]">
+              <ExpiryAlertBanner items={data!.expiringSoon!} />
+            </div>
+          )}
+
+          {contextualBanner.defrostHint && (
+            <Link
+              href="/pantry"
+              className="min-h-[48px] px-4 py-2 rounded-2xl bg-sky-500/15 border border-sky-500/35 text-sky-900 dark:text-sky-200 text-xs sm:text-sm font-bold flex items-center gap-2"
+            >
+              <Snowflake className="w-4 h-4 shrink-0" />
+              <span>Saca {contextualBanner.defrostHint} del congelador</span>
+            </Link>
+          )}
+
+          {contextualBanner.activeMeal?.recipe_id && (
+            <Link
+              href={`/recipes?cook=${contextualBanner.activeMeal.recipe_id}`}
+              className="min-h-[48px] px-4 py-2 rounded-2xl btn-primary text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm"
+            >
+              <ChefHat className="w-4 h-4 shrink-0" />
+              <span>Cocinar hoy: {contextualBanner.activeMeal.title}</span>
+            </Link>
+          )}
+
+          {data?.pinnedNotes?.[0] && (
+            <Link
+              href="/notes"
+              className="min-h-[48px] max-w-xs px-3.5 py-2 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-semibold flex items-center gap-2"
+              title={data.pinnedNotes[0].content}
+            >
+              <StickyNote className="w-4 h-4 shrink-0" />
+              <span className="truncate">{data.pinnedNotes[0].title}</span>
+            </Link>
+          )}
+
+          {data?.pendingChores?.[0] && (
+            <button
+              type="button"
+              onClick={() => void handleToggleQuickChore(data.pendingChores![0].id)}
+              className="min-h-[48px] px-3.5 py-2 rounded-2xl bg-emerald-500/12 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center gap-2"
+              title="Toca para marcar como hecho hoy"
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{data.pendingChores[0].title}</span>
+            </button>
+          )}
+
+          {homeStatus?.ha?.entities?.[0] && (
+            <span className="min-h-[40px] px-3 py-1.5 rounded-2xl bg-stone-100 dark:bg-[#162647] text-xs font-semibold flex items-center gap-1.5">
+              <Home className="w-3.5 h-3.5 text-sky-500" />
+              {homeStatus.ha.entities[0].name}: {homeStatus.ha.entities[0].state}
+              {homeStatus.ha.entities[0].unit || ""}
+            </span>
+          )}
+
+          {homeStatus?.overseerr?.items?.[0] && (
+            <span className="min-h-[40px] px-3 py-1.5 rounded-2xl bg-stone-100 dark:bg-[#162647] text-xs font-semibold flex items-center gap-1.5">
+              <Film className="w-3.5 h-3.5 text-violet-500" />
+              {homeStatus.overseerr.items[0].title}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* 1. Full-Width Horizontal Weekly Menu Block */}
       <section
         onTouchStart={handleWeekTouchStart}
@@ -288,7 +451,7 @@ export default function HomePage() {
                       </div>
                     ) : (
                       <Link
-                        href="/meals"
+                        href={`/meals?date=${day.iso}&slot=lunch`}
                         className="text-stone-400 inline-flex items-center gap-0.5"
                       >
                         <Plus className="w-3 h-3" /> Añadir
@@ -317,7 +480,7 @@ export default function HomePage() {
                       </div>
                     ) : (
                       <Link
-                        href="/meals"
+                        href={`/meals?date=${day.iso}&slot=dinner`}
                         className="text-stone-400 inline-flex items-center gap-0.5"
                       >
                         <Plus className="w-3 h-3" /> Añadir
@@ -337,6 +500,7 @@ export default function HomePage() {
           <ShoppingSummaryCard
             shopping={data?.shopping ?? { pendingCount: 0, previewItems: [] }}
             onCheckItem={(id) => void handleCheckShoppingItem(id)}
+            onQuickAdd={handleQuickAddShopping}
           />
         </div>
 

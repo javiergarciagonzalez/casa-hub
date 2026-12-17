@@ -9,6 +9,8 @@ import {
   Recycle,
   X,
   Save,
+  Pencil,
+  RotateCcw,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { WifiQrCard } from "@/components/WifiQrCard";
@@ -19,6 +21,7 @@ interface NoteDTO {
   content: string;
   color: string;
   is_pinned: number;
+  drawing_data?: string | null;
   updated_at: string;
 }
 
@@ -58,6 +61,10 @@ export default function NotesPage() {
   const [content, setContent] = useState("");
   const [color, setColor] = useState("amber");
   const [isPinned, setIsPinned] = useState(true);
+  const [drawMode, setDrawMode] = useState(false);
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = React.useRef(false);
+  const hasDrawnRef = React.useRef(false);
 
   // Home contacts & trash schedule
   const [contacts, setContacts] = useState<HomeContact[]>([]);
@@ -90,22 +97,46 @@ export default function NotesPage() {
     }
   }, [settings.home_contacts_json, settings.trash_schedule_json]);
 
+  const clearCanvas = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx?.clearRect(0, 0, canvas.width, canvas.height);
+    hasDrawnRef.current = false;
+  };
+
+  const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  };
+
   const handleCreateNote = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() && !hasDrawnRef.current) return;
+    const drawingData =
+      drawMode && hasDrawnRef.current && canvasRef.current
+        ? canvasRef.current.toDataURL("image/png")
+        : null;
     const res = await fetch("/api/notes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        title: title.trim(),
+        title: title.trim() || "Nota rápida",
         content,
         color,
         is_pinned: isPinned,
+        drawing_data: drawingData,
       }),
     });
     if (res.ok) {
       setTitle("");
       setContent("");
+      clearCanvas();
+      setDrawMode(false);
       setModalOpen(false);
       void loadNotes();
     }
@@ -224,9 +255,18 @@ export default function NotesPage() {
                       </button>
                     </div>
                   </div>
-                  <p className="mt-2 text-sm whitespace-pre-line leading-relaxed">
-                    {note.content}
-                  </p>
+                  {note.drawing_data && (
+                    <img
+                      src={note.drawing_data}
+                      alt={note.title}
+                      className="mt-2 w-full rounded-2xl bg-white/80 dark:bg-white/90 border border-black/10 max-h-44 object-contain"
+                    />
+                  )}
+                  {note.content && (
+                    <p className="mt-2 text-sm whitespace-pre-line leading-relaxed">
+                      {note.content}
+                    </p>
+                  )}
                 </div>
               </article>
             );
@@ -340,22 +380,95 @@ export default function NotesPage() {
               </button>
             </div>
 
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setDrawMode(false)}
+                className={`flex-1 min-h-[42px] rounded-xl text-xs font-bold border ${
+                  !drawMode
+                    ? "bg-stone-900 text-white border-stone-900 dark:bg-[#B6EADA] dark:text-[#060b19]"
+                    : "bg-stone-50 dark:bg-[#0a1326] border-stone-200/80"
+                }`}
+              >
+                Texto
+              </button>
+              <button
+                type="button"
+                onClick={() => setDrawMode(true)}
+                className={`flex-1 min-h-[42px] rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 ${
+                  drawMode
+                    ? "bg-stone-900 text-white border-stone-900 dark:bg-[#B6EADA] dark:text-[#060b19]"
+                    : "bg-stone-50 dark:bg-[#0a1326] border-stone-200/80"
+                }`}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                Dibujar con el dedo
+              </button>
+            </div>
+
             <input
               type="text"
-              required
+              required={!drawMode}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Título de la nota"
+              placeholder="Título de la nota (ej: Para Marina ☕)"
               className="w-full min-h-[48px] px-4 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80"
             />
 
-            <textarea
-              rows={4}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Escribe aquí el mensaje o recordatorio..."
-              className="w-full p-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
-            />
+            {drawMode ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs text-stone-500">
+                  <span>Escribe o dibuja con el dedo en el iPad:</span>
+                  <button
+                    type="button"
+                    onClick={clearCanvas}
+                    className="inline-flex items-center gap-1 font-semibold hover:text-stone-800"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Limpiar
+                  </button>
+                </div>
+                <canvas
+                  ref={canvasRef}
+                  width={560}
+                  height={240}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    const ctx = e.currentTarget.getContext("2d");
+                    if (!ctx) return;
+                    const pt = getCanvasPoint(e);
+                    ctx.strokeStyle = "#0f172a";
+                    ctx.lineWidth = 4;
+                    ctx.lineCap = "round";
+                    ctx.lineJoin = "round";
+                    ctx.beginPath();
+                    ctx.moveTo(pt.x, pt.y);
+                    drawingRef.current = true;
+                    hasDrawnRef.current = true;
+                  }}
+                  onPointerMove={(e) => {
+                    if (!drawingRef.current) return;
+                    const ctx = e.currentTarget.getContext("2d");
+                    if (!ctx) return;
+                    const pt = getCanvasPoint(e);
+                    ctx.lineTo(pt.x, pt.y);
+                    ctx.stroke();
+                  }}
+                  onPointerUp={() => {
+                    drawingRef.current = false;
+                  }}
+                  className="w-full h-44 rounded-2xl bg-amber-50 border border-stone-300 touch-none cursor-crosshair"
+                />
+              </div>
+            ) : (
+              <textarea
+                rows={4}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder="Escribe aquí el mensaje o recordatorio..."
+                className="w-full p-3 rounded-xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 text-sm"
+              />
+            )}
 
             <div className="flex items-center justify-between">
               <div className="flex gap-2">

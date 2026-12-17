@@ -12,6 +12,7 @@ import {
   CloudSun,
   Moon,
   Snowflake,
+  StickyNote,
   Sun,
   UtensilsCrossed,
 } from "lucide-react";
@@ -57,6 +58,7 @@ export function AmbientScreensaver() {
   const [weather, setWeather] = useState<WeatherForecast | null>(null);
   const [nextEvent, setNextEvent] = useState<UpcomingEventDTO | null>(null);
   const [todayMealTitle, setTodayMealTitle] = useState<string>("");
+  const [pinnedNote, setPinnedNote] = useState<{ title: string; content: string } | null>(null);
   const [shiftOffset, setShiftOffset] = useState<{ x: number; y: number }>({
     x: 0,
     y: 0,
@@ -137,6 +139,15 @@ export function AmbientScreensaver() {
             setTodayMealTitle(String(d.todayMeals[0].title || ""));
           } else {
             setTodayMealTitle("");
+          }
+
+          if (Array.isArray(d.pinnedNotes) && d.pinnedNotes.length > 0) {
+            setPinnedNote({
+              title: String(d.pinnedNotes[0].title || ""),
+              content: String(d.pinnedNotes[0].content || ""),
+            });
+          } else {
+            setPinnedNote(null);
           }
         })
         .catch(() => {});
@@ -260,6 +271,22 @@ export function AmbientScreensaver() {
               <p className="mt-0.5 text-base sm:text-lg font-semibold text-white/95 truncate">
                 {todayMealTitle}
               </p>
+            </div>
+          </div>
+        )}
+
+        {pinnedNote && (
+          <div className="mt-3 w-full max-w-lg rounded-2xl bg-amber-400/[0.08] border border-amber-300/20 backdrop-blur-md px-5 py-3 text-left flex items-center gap-3.5">
+            <div className="w-9 h-9 rounded-xl bg-amber-400/15 flex items-center justify-center shrink-0">
+              <StickyNote className="w-4 h-4 text-amber-300" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-amber-200 truncate">
+                {pinnedNote.title}
+              </p>
+              {pinnedNote.content && (
+                <p className="text-xs text-slate-300 truncate">{pinnedNote.content}</p>
+              )}
             </div>
           </div>
         )}

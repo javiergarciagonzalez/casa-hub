@@ -13,6 +13,8 @@ import {
   Star,
   Trash2,
   Utensils,
+  ArrowRight,
+  Package,
   X,
 } from "lucide-react";
 import type { MealPlanDTO, MealSlot } from "@/lib/repos/meals";
@@ -80,6 +82,8 @@ interface MealRecipePickerModalProps {
   onSaveCustom: (e: React.FormEvent) => Promise<void>;
   onQuickCustomText: (title: string) => Promise<void>;
   onRemoveMeal: (id: number) => Promise<void>;
+  onMoveToTomorrow?: (meal: MealPlanDTO) => Promise<void>;
+  onCopyLeftoversTomorrow?: (meal: MealPlanDTO) => Promise<void>;
 }
 
 export function MealRecipePickerModal({
@@ -94,6 +98,8 @@ export function MealRecipePickerModal({
   onSaveCustom,
   onQuickCustomText,
   onRemoveMeal,
+  onMoveToTomorrow,
+  onCopyLeftoversTomorrow,
 }: MealRecipePickerModalProps) {
   const [mode, setMode] = useState<"recipes" | "custom">(() =>
     editingSlot.existing && !editingSlot.existing.recipe_id ? "custom" : "recipes"
@@ -273,6 +279,28 @@ export function MealRecipePickerModal({
                   <ChefHat className="w-4 h-4" />
                   Modo Cocina
                 </Link>
+              )}
+              {editingSlot.existing && onMoveToTomorrow && (
+                <button
+                  type="button"
+                  onClick={() => void onMoveToTomorrow(editingSlot.existing!)}
+                  className="min-h-[44px] px-3 rounded-2xl bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold text-xs sm:text-sm flex items-center gap-1.5"
+                  title="Mover este plato a mañana"
+                >
+                  <ArrowRight className="w-4 h-4" />
+                  <span className="hidden sm:inline">Mover a mañana</span>
+                </button>
+              )}
+              {editingSlot.existing && onCopyLeftoversTomorrow && (
+                <button
+                  type="button"
+                  onClick={() => void onCopyLeftoversTomorrow(editingSlot.existing!)}
+                  className="min-h-[44px] px-3 rounded-2xl bg-amber-500/15 text-amber-800 dark:text-amber-200 font-semibold text-xs sm:text-sm flex items-center gap-1.5"
+                  title="Guardar sobras para mañana al mediodía"
+                >
+                  <Package className="w-4 h-4" />
+                  <span className="hidden sm:inline">Sobras mañana</span>
+                </button>
               )}
               {editingSlot.existing && (
                 <button

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { pantryItems, shoppingItems } from "@/db/schema";
+import { notes, pantryItems, shoppingItems } from "@/db/schema";
+import { desc, eq } from "drizzle-orm";
 import { getDaysDifference, getTodayIsoDate } from "@/lib/formatters";
 import { listMealsByRange } from "@/lib/repos/meals";
 import { listUnifiedCalendarEvents } from "@/lib/repos/calendar";
 import { listGoogleTasks } from "@/lib/google-tasks";
+import { listChores } from "@/lib/repos/chores";
 
 function getWeekBoundsIso(now: Date): { start: string; end: string } {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -110,6 +111,21 @@ export async function GET() {
       })
       .slice(0, 8);
 
+    // 6. Pinned notes & local chores
+    const pinnedNotes = db
+      .select()
+      .from(notes)
+      .where(eq(notes.is_pinned, 1))
+      .orderBy(desc(notes.updated_at))
+      .all();
+
+    const { chores: allChores } = listChores(db, now);
+    const pendingChores = allChores.filter((c) => !c.completed_today).slice(0, 4);
+
+    const freezerItems = pantryMapped
+      .filter((p) => p.location === "freezer" && p.quantity > 0)
+      .map((p) => p.name);
+
     return NextResponse.json({
       today,
       threeDayDates: [today, tomorrow, dayAfterTomorrow],
@@ -126,6 +142,9 @@ export async function GET() {
       pantryTotal: pantryMapped.length,
       pantryPreview,
       expiringSoon,
+      pinnedNotes,
+      pendingChores,
+      freezerItems,
     });
   } catch (error) {
     return NextResponse.json(

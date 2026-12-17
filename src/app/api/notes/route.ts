@@ -27,6 +27,7 @@ export async function POST(req: Request) {
       content: body.content ?? "",
       color: body.color,
       is_pinned: body.is_pinned,
+      drawing_data: body.drawing_data ?? null,
       author_member_id: body.author_member_id ?? null,
     });
     return NextResponse.json(created, { status: 201 });

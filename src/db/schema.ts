@@ -75,6 +75,7 @@ export const pantryItems = sqliteTable("pantry_items", {
   expiry_date: text("expiry_date"),
   aisle: text("aisle").notNull().default("despensa"),
   image_url: text("image_url"),
+  stock_level: text("stock_level").notNull().default("ok"),
   notes: text("notes"),
   updated_at: text("updated_at").notNull(),
 });
@@ -165,6 +166,7 @@ export const notes = sqliteTable("notes", {
   content: text("content").notNull().default(""),
   color: text("color").notNull().default("amber"),
   is_pinned: integer("is_pinned").notNull().default(0),
+  drawing_data: text("drawing_data"),
   author_member_id: integer("author_member_id").references(() => members.id, {
     onDelete: "set null",
   }),

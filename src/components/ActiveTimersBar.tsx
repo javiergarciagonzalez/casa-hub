@@ -274,6 +274,53 @@ export function ActiveTimersBar() {
         </div>,
           document.body
         )}
+      {/* Full-screen Kitchen Alarm Overlay visible from 4m away */}
+      {mounted &&
+        finishedTimers.length > 0 &&
+        createPortal(
+          <div className="fixed inset-0 z-[190] bg-rose-950/92 backdrop-blur-2xl flex items-center justify-center p-6 text-white">
+            <div className="w-full max-w-xl rounded-[36px] bg-stone-950/90 border-2 border-rose-500/80 shadow-[0_30px_90px_rgba(244,63,94,0.45)] p-7 sm:p-10 text-center space-y-6">
+              <div className="w-20 h-20 rounded-full bg-rose-600 mx-auto flex items-center justify-center animate-bounce shadow-lg shadow-rose-600/40">
+                <BellRing className="w-10 h-10 text-white" />
+              </div>
+              <div className="space-y-2">
+                <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-rose-300">
+                  ¡Temporizador terminado!
+                </p>
+                <h2 className="text-3xl sm:text-5xl font-extrabold leading-tight">
+                  {finishedTimers[0].label}
+                </h2>
+                <p className="text-5xl sm:text-6xl font-black num-tabular text-rose-400">
+                  00:00
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => dismissFinished(finishedTimers[0].id)}
+                  className="min-h-[64px] rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xl flex items-center justify-center gap-2 shadow-lg"
+                >
+                  <BellRing className="w-6 h-6" />
+                  Parar alarma
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addOneMinute(finishedTimers[0].id)}
+                  className="min-h-[64px] rounded-2xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-xl num-tabular flex items-center justify-center gap-2"
+                >
+                  <Plus className="w-6 h-6" />
+                  +1 min más
+                </button>
+              </div>
+              {finishedTimers.length > 1 && (
+                <p className="text-xs text-rose-200/80">
+                  +{finishedTimers.length - 1} temporizador más terminado
+                </p>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }

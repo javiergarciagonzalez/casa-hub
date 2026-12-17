@@ -22,32 +22,65 @@ const STORAGE_KEY = "casahub_timers";
 
 const TimerContext = createContext<TimerContextValue | undefined>(undefined);
 
+let sharedAudioCtx: AudioContext | null = null;
+
+function getSharedAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx) {
+    sharedAudioCtx = new AudioCtx();
+  }
+  return sharedAudioCtx;
+}
+
+export function unlockKitchenAudio(): void {
+  try {
+    const ctx = getSharedAudioContext();
+    if (!ctx) return;
+    if (ctx.state === "suspended") {
+      void ctx.resume();
+    }
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.01);
+  } catch {
+    // Ignore audio unlock errors
+  }
+}
+
 export function playKitchenChime(): void {
   if (typeof window === "undefined") return;
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
+    const ctx = getSharedAudioContext();
+    if (!ctx) return;
+    if (ctx.state === "suspended") {
+      void ctx.resume();
+    }
 
-    const ctx = new AudioCtx();
-    const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
     const now = ctx.currentTime;
 
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, now + idx * 0.18);
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.16);
 
-      gain.gain.setValueAtTime(0.001, now + idx * 0.18);
-      gain.gain.exponentialRampToValueAtTime(0.2, now + idx * 0.18 + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.18 + 0.45);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.38, now + idx * 0.16 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.45);
 
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(now + idx * 0.18);
-      osc.stop(now + idx * 0.18 + 0.48);
+      osc.start(now + idx * 0.16);
+      osc.stop(now + idx * 0.16 + 0.48);
     });
   } catch {
     // Ignore Web Audio errors if blocked by browser autoplay policy
@@ -59,6 +92,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const [isDrawerOpen, setDrawerOpen] = useState(false);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const loadedRef = useRef(false);
+  const notifiedIdsRef = useRef<Set<string>>(new Set());
 
   // Load persisted timers
   useEffect(() => {
@@ -132,6 +166,29 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     }, 300);
 
     return () => window.clearInterval(interval);
+  }, [timers]);
+
+  // Repeat chime every 2.6s while any timer is finished + send Telegram backup notification once
+  useEffect(() => {
+    const finished = timers.filter((t) => t.status === "finished");
+    if (finished.length === 0) return;
+
+    for (const t of finished) {
+      if (!notifiedIdsRef.current.has(t.id)) {
+        notifiedIdsRef.current.add(t.id);
+        fetch("/api/timers/notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ label: t.label }),
+        }).catch(() => {});
+      }
+    }
+
+    const repeatId = window.setInterval(() => {
+      playKitchenChime();
+    }, 2600);
+
+    return () => window.clearInterval(repeatId);
   }, [timers]);
 
   // Screen Wake Lock while at least 1 timer is running

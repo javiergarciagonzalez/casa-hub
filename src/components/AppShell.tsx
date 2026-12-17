@@ -12,6 +12,7 @@ import {
   Refrigerator,
   CalendarDays,
   CheckSquare,
+  StickyNote,
   Settings,
   Sun,
   Moon,
@@ -28,6 +29,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { useWallHub } from "@/context/WallHubContext";
+import { unlockKitchenAudio } from "@/context/TimerContext";
 import { ActiveTimersBar } from "@/components/ActiveTimersBar";
 import { AmbientScreensaver } from "@/components/AmbientScreensaver";
 import { VoiceCommandButton } from "@/components/VoiceCommandModal";
@@ -50,7 +52,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/meals", label: "Menú", icon: UtensilsCrossed },
   { href: "/pantry", label: "Despensa", icon: Refrigerator },
   { href: "/calendar", label: "Agenda", icon: CalendarDays },
-  { href: "/chores", label: "Tareas", icon: CheckSquare },
+  { href: "/chores", label: "Rutinas", icon: CheckSquare },
+  { href: "/notes", label: "Notas", icon: StickyNote },
   { href: "/settings", label: "Ajustes", icon: Settings },
 ];
 
@@ -62,7 +65,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/meals": "Planificador Semanal",
   "/pantry": "Despensa y Nevera",
   "/calendar": "Agenda Familiar",
-  "/chores": "Tareas (Google Tasks)",
+  "/chores": "Rutinas y Tareas",
+  "/notes": "Tablón de Notas",
   "/settings": "Ajustes y Conexiones",
 };
 
@@ -98,6 +102,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [clockText, setClockText] = useState("");
   const [dateShort, setDateShort] = useState("");
   const [weather, setWeather] = useState<WeatherForecast | null>(null);
+
+  useEffect(() => {
+    const onFirstTouch = () => unlockKitchenAudio();
+    window.addEventListener("pointerdown", onFirstTouch, { once: true, passive: true });
+    window.addEventListener("touchstart", onFirstTouch, { once: true, passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", onFirstTouch);
+      window.removeEventListener("touchstart", onFirstTouch);
+    };
+  }, []);
 
   useEffect(() => {
     const idleMins = Number(settings.ambient_idle_minutes || "0");

@@ -5,6 +5,7 @@ import { getTodayIsoDate } from "@/lib/formatters";
 
 export interface ChoreDTO extends Chore {
   completed_today: boolean;
+  days_since_last: number | null;
   assigned_member_name: string | null;
   assigned_member_emoji: string | null;
   assigned_member_color: string | null;
@@ -52,11 +53,22 @@ export function listChores(
     const completedBy = c.last_completed_by_member_id
       ? memberMap.get(c.last_completed_by_member_id)
       : undefined;
+    let daysSinceLast: number | null = null;
+    if (c.last_completed_at) {
+      const datePart = c.last_completed_at.slice(0, 10);
+      const [y, m, d] = datePart.split("-").map(Number);
+      if (y && m && d) {
+        const lastMs = new Date(y, m - 1, d).getTime();
+        const todayMs = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate()).getTime();
+        daysSinceLast = Math.max(0, Math.round((todayMs - lastMs) / 86_400_000));
+      }
+    }
     return {
       ...c,
       completed_today: Boolean(
         c.last_completed_at && c.last_completed_at.startsWith(today)
       ),
+      days_since_last: daysSinceLast,
       assigned_member_name: assigned?.name ?? null,
       assigned_member_emoji: assigned?.avatar_emoji ?? null,
       assigned_member_color: assigned?.color ?? null,

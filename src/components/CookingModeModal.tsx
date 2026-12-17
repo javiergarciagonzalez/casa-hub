@@ -15,6 +15,8 @@ import {
   Check,
   PackageCheck,
   CalendarPlus,
+  Volume2,
+  PartyPopper,
 } from "lucide-react";
 import { useTimers } from "@/context/TimerContext";
 import type { RecipeDTO } from "@/lib/repos/recipes";
@@ -50,6 +52,8 @@ export function CookingModeModal({
   const [pantryDraft, setPantryDraft] = useState<PantryQuickDraft | null>(null);
   const [mealModalOpen, setMealModalOpen] = useState(false);
   const [addedToMealMsg, setAddedToMealMsg] = useState(false);
+  const [speakingStepIdx, setSpeakingStepIdx] = useState<number | null>(null);
+  const [depletedSent, setDepletedSent] = useState<Set<number>>(() => new Set());
 
   useEffect(() => {
     fetch("/api/pantry", { cache: "no-store" })
@@ -128,6 +132,59 @@ export function CookingModeModal({
     }
     setShoppingSent(true);
     setTimeout(() => setShoppingSent(false), 3000);
+  };
+
+  const handleSpeakStep = async (idx: number, text: string) => {
+    setSpeakingStepIdx(idx);
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: `Paso ${idx + 1}. ${text}` }),
+      });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          setSpeakingStepIdx(null);
+        };
+        audio.onerror = () => {
+          URL.revokeObjectURL(url);
+          setSpeakingStepIdx(null);
+        };
+        await audio.play();
+        return;
+      }
+    } catch {
+      // Fallback to browser SpeechSynthesis
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(`Paso ${idx + 1}. ${text}`);
+      utter.lang = "es-ES";
+      utter.onend = () => setSpeakingStepIdx(null);
+      utter.onerror = () => setSpeakingStepIdx(null);
+      window.speechSynthesis.speak(utter);
+    } else {
+      setSpeakingStepIdx(null);
+    }
+  };
+
+  const handleDepletedIngredient = async (idx: number, name: string, aisle: string) => {
+    if (depletedSent.has(idx)) return;
+    setDepletedSent((prev) => new Set(prev).add(idx));
+    await fetch("/api/shopping", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        quantity: "1",
+        aisle: aisle || "otros",
+        notes: `Acabado cocinando ${recipe.title}`,
+      }),
+    });
   };
 
   if (!mounted) return null;
@@ -350,8 +407,20 @@ export function CookingModeModal({
                   </p>
                 </button>
 
-                {step.timerMinutes && step.timerMinutes > 0 && (
-                  <div className="pl-14">
+                <div className="pl-14 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleSpeakStep(idx, step.text)}
+                    className={`min-h-[44px] px-3.5 rounded-2xl border font-semibold text-sm inline-flex items-center gap-2 ${
+                      speakingStepIdx === idx
+                        ? "bg-sky-600 text-white border-sky-600"
+                        : "bg-stone-100 dark:bg-[#162647] border-stone-200/80 text-stone-700 dark:text-slate-200"
+                    }`}
+                  >
+                    <Volume2 className="w-4 h-4" />
+                    {speakingStepIdx === idx ? "Leyendo..." : "Leer paso"}
+                  </button>
+                  {step.timerMinutes && step.timerMinutes > 0 && (
                     <button
                       type="button"
                       onClick={() => {
@@ -366,11 +435,46 @@ export function CookingModeModal({
                       <Timer className="w-5 h-5" />
                       Poner timer {step.timerMinutes} min
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             );
           })}
+
+          {/* End of cooking quick-restock card */}
+          {recipe.ingredients.length > 0 && (
+            <div className="rounded-3xl bg-emerald-500/10 border border-emerald-500/30 p-5 space-y-3">
+              <div className="flex items-center gap-2.5">
+                <PartyPopper className="w-5 h-5 text-emerald-600 dark:text-[#B6EADA]" />
+                <h4 className="font-bold text-base">
+                  ¡Terminado! ¿Se ha acabado algún ingrediente?
+                </h4>
+              </div>
+              <p className="text-xs text-stone-600 dark:text-[#9bb3cc]">
+                Toca los que se hayan gastado para apuntarlos al instante en la lista de la compra:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {recipe.ingredients.map((ing, idx) => {
+                  const sent = depletedSent.has(idx);
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => void handleDepletedIngredient(idx, ing.name, ing.aisle)}
+                      className={`min-h-[42px] px-3.5 rounded-2xl border text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors ${
+                        sent
+                          ? "bg-emerald-600 text-white border-emerald-600"
+                          : "bg-white dark:bg-[#0f1b33] border-stone-200/80 hover:border-emerald-500"
+                      }`}
+                    >
+                      {sent ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                      <span>{ing.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
       </div>
 

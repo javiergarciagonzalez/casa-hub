@@ -137,8 +137,8 @@ export default function CalendarPage() {
     return `${String(h + 1).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   };
 
-  const openCreateModal = () => {
-    const iso = toIso(anchorDate);
+  const openCreateModal = (presetIso?: string) => {
+    const iso = presetIso || toIso(anchorDate);
     setEditingTarget(null);
     setTitle("");
     setDateStr(iso);
@@ -407,7 +407,7 @@ export default function CalendarPage() {
 
           <button
             type="button"
-            onClick={openCreateModal}
+            onClick={() => openCreateModal()}
             className="min-h-[48px] px-4 rounded-2xl btn-primary font-semibold text-sm flex items-center gap-2"
           >
             <Plus className="w-5 h-5" />
@@ -524,7 +524,7 @@ export default function CalendarPage() {
                   </span>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 flex-1">
                   {dayEvents.map((ev) => (
                     <button
                       key={ev.id}
@@ -539,6 +539,14 @@ export default function CalendarPage() {
                       </p>
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => openCreateModal(iso)}
+                    className="w-full min-h-[38px] rounded-xl border border-dashed border-stone-200/80 text-stone-400 hover:text-stone-600 hover:border-stone-300 text-xs font-semibold flex items-center justify-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Añadir
+                  </button>
                 </div>
               </section>
             );
@@ -572,7 +580,17 @@ export default function CalendarPage() {
                       : "border-stone-200/80"
                   } ${!inMonth ? "opacity-45" : ""}`}
                 >
-                  <span className="text-xs font-bold num-tabular">{d.getDate()}</span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold num-tabular">{d.getDate()}</span>
+                    <button
+                      type="button"
+                      onClick={() => openCreateModal(iso)}
+                      className="w-6 h-6 rounded-lg hover:bg-stone-200/70 text-stone-400 flex items-center justify-center"
+                      aria-label={`Añadir evento el ${iso}`}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                   {dayEvents.slice(0, 3).map((ev) => (
                     <button
                       key={ev.id}

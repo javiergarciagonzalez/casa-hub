@@ -1,7 +1,13 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { getDb, type CasaHubDb } from "@/db";
-import { shoppingItems, type ShoppingItem } from "@/db/schema";
+import { members, shoppingItems, type ShoppingItem } from "@/db/schema";
 import { guessAisle } from "@/lib/aisles";
+
+export interface ShoppingItemDTO extends ShoppingItem {
+  added_by_member_name?: string | null;
+  added_by_member_emoji?: string | null;
+  added_by_member_color?: string | null;
+}
 
 export interface CreateShoppingInput {
   name: string;
@@ -23,10 +29,13 @@ export interface UpdateShoppingInput {
 }
 
 export function listShoppingItems(db: CasaHubDb = getDb()): {
-  items: ShoppingItem[];
-  staples: ShoppingItem[];
+  items: ShoppingItemDTO[];
+  staples: ShoppingItemDTO[];
 } {
-  const all = db
+  const allMembers = db.select().from(members).all();
+  const memberMap = new Map(allMembers.map((m) => [m.id, m]));
+
+  const rows = db
     .select()
     .from(shoppingItems)
     .orderBy(
@@ -35,6 +44,16 @@ export function listShoppingItems(db: CasaHubDb = getDb()): {
       desc(shoppingItems.created_at)
     )
     .all();
+
+  const all: ShoppingItemDTO[] = rows.map((row) => {
+    const m = row.added_by_member_id ? memberMap.get(row.added_by_member_id) : undefined;
+    return {
+      ...row,
+      added_by_member_name: m?.name ?? null,
+      added_by_member_emoji: m?.avatar_emoji ?? null,
+      added_by_member_color: m?.color ?? null,
+    };
+  });
 
   const staples = all.filter((i) => i.is_staple === 1 && i.is_checked === 1);
   return { items: all, staples };

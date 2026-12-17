@@ -13,7 +13,10 @@ import {
   AlertCircle,
   PackageCheck,
   Sparkles,
+  Store,
+  CheckCheck,
 } from "lucide-react";
+import { useApp } from "@/context/AppContext";
 import { AISLES, guessAisle, type AisleKey } from "@/lib/aisles";
 import { FoodSearchAutocomplete } from "@/components/FoodSearchAutocomplete";
 import { CarrefourImportButton } from "@/components/CarrefourImportModal";
@@ -36,6 +39,9 @@ interface ShoppingItemDTO {
   aisle: string;
   is_checked: number;
   is_staple: number;
+  added_by_member_id?: number | null;
+  added_by_member_name?: string | null;
+  added_by_member_emoji?: string | null;
   image_url?: string | null;
   notes: string | null;
 }
@@ -50,8 +56,12 @@ interface FavoriteProductDTO {
 }
 
 export default function ShoppingPage() {
+  const { members } = useApp();
   const [items, setItems] = useState<ShoppingItemDTO[]>([]);
   const [favorites, setFavorites] = useState<FavoriteProductDTO[]>([]);
+  const [superMode, setSuperMode] = useState(false);
+  const [activeMemberId, setActiveMemberId] = useState<number | null>(null);
+  const [finishingShop, setFinishingShop] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -94,6 +104,26 @@ export default function ShoppingPage() {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setSuperMode(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!superMode) return;
+    let sentinel: { release: () => Promise<void> } | null = null;
+    const nav = navigator as unknown as {
+      wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> };
+    };
+    nav?.wakeLock?.request("screen").then((s) => {
+      sentinel = s;
+    }).catch(() => {});
+    return () => {
+      sentinel?.release().catch(() => {});
+    };
+  }, [superMode]);
+
+  useEffect(() => {
     void loadShopping();
     const onVoiceUpdate = () => {
       void loadShopping();
@@ -116,6 +146,7 @@ export default function ShoppingPage() {
       name: name.trim(),
       quantity: quantity.trim() || "1",
       aisle,
+      added_by_member_id: activeMemberId,
       image_url: imageUrl,
     };
     setName("");
@@ -140,10 +171,48 @@ export default function ShoppingPage() {
         name: fav.name,
         quantity: "1",
         aisle: fav.aisle,
+        added_by_member_id: activeMemberId,
         image_url: fav.image_url,
       }),
     });
     void loadShopping();
+  };
+
+  const handleFinishShopping = async () => {
+    if (completedItems.length === 0 || finishingShop) return;
+    setFinishingShop(true);
+    try {
+      const freshAisles = new Set(["fruta_verdura", "carne_pescado", "lacteos", "congelados"]);
+      let savedPantry = 0;
+      for (const item of completedItems) {
+        if (freshAisles.has(item.aisle)) {
+          const loc = item.aisle === "congelados" ? "freezer" : "fridge";
+          await fetch("/api/pantry", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: item.name,
+              location: loc,
+              quantity: 1,
+              unit: "ud",
+              aisle: item.aisle,
+              image_url: item.image_url,
+            }),
+          });
+          savedPantry++;
+        }
+      }
+      await fetch("/api/shopping/clear-checked", { method: "POST" });
+      await loadShopping();
+      setPantryToast(
+        savedPantry > 0
+          ? `Compra cerrada: ${savedPantry} frescos guardados en Nevera/Congelador y lista limpia`
+          : "Compra cerrada y productos tachados limpiados"
+      );
+      setTimeout(() => setPantryToast(""), 4000);
+    } finally {
+      setFinishingShop(false);
+    }
   };
 
   const handleRecategorizeFavorite = async (favId: number, newAisle: string) => {
@@ -295,9 +364,64 @@ export default function ShoppingPage() {
     [favorites]
   );
 
+  const topQuickFavorites = useMemo(() => {
+    const pendingNames = new Set(pendingItems.map((p) => p.name.toLowerCase()));
+    return [...favorites]
+      .sort((a, b) => b.purchase_count - a.purchase_count)
+      .filter((f) => !pendingNames.has(f.name.toLowerCase()))
+      .slice(0, 10);
+  }, [favorites, pendingItems]);
+
   return (
     <div className="space-y-5">
-      {/* Quick Add Bar */}
+      {/* Top Bar: Super Mode Toggle + Member Attribution */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <span className="text-xs font-bold text-stone-500 mr-1">Apunta:</span>
+          <button
+            type="button"
+            onClick={() => setActiveMemberId(null)}
+            className={`min-h-[38px] px-3 rounded-xl border text-xs font-bold shrink-0 ${
+              activeMemberId === null
+                ? "bg-stone-900 text-white border-stone-900 dark:bg-[#B6EADA] dark:text-[#060b19]"
+                : "bg-white border-stone-200/80 text-stone-600"
+            }`}
+          >
+            🏠 Casa
+          </button>
+          {members.filter((m) => m.is_pet === 0).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setActiveMemberId(m.id)}
+              className={`min-h-[38px] px-3 rounded-xl border text-xs font-bold shrink-0 flex items-center gap-1 ${
+                activeMemberId === m.id
+                  ? "bg-stone-900 text-white border-stone-900 dark:bg-[#B6EADA] dark:text-[#060b19]"
+                  : "bg-white border-stone-200/80 text-stone-600"
+              }`}
+            >
+              <span>{m.avatar_emoji}</span>
+              <span>{m.name}</span>
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setSuperMode((v) => !v)}
+          className={`min-h-[44px] px-4 rounded-2xl border font-bold text-sm flex items-center gap-2 transition-colors ${
+            superMode
+              ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+              : "bg-white border-stone-200/80 text-stone-700"
+          }`}
+        >
+          <Store className="w-4 h-4" />
+          <span>{superMode ? "Modo Súper activo" : "Modo Súper"}</span>
+        </button>
+      </div>
+
+      {/* Quick Add Bar (hidden in Super Mode to keep supermarket view ultra-clean) */}
+      {!superMode && (
       <form
         onSubmit={handleAdd}
         className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-4 flex flex-col md:flex-row gap-3"
@@ -375,9 +499,30 @@ export default function ShoppingPage() {
           )}
         </div>
       </form>
+      )}
+
+      {/* Top Frequent Products 1-Tap Strip */}
+      {!superMode && topQuickFavorites.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-stone-500 shrink-0">
+            Habituales:
+          </span>
+          {topQuickFavorites.map((fav) => (
+            <button
+              key={fav.id}
+              type="button"
+              onClick={() => void handleAddFavoriteToList(fav)}
+              className="min-h-[44px] px-3.5 rounded-2xl bg-white border border-stone-200/80 hover:bg-emerald-500/10 text-xs sm:text-sm font-bold flex items-center gap-1.5 shrink-0 shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{fav.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Carrefour & Saved Products Organized by Expandable Categories */}
-      {favoriteCategories.length > 0 && (
+      {!superMode && favoriteCategories.length > 0 && (
         <section className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-4 lg:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2">
@@ -545,9 +690,17 @@ export default function ShoppingPage() {
                           <span className="font-bold text-base lg:text-lg leading-snug block whitespace-normal">
                             {item.name}
                           </span>
+                          {(item.added_by_member_name || item.notes) && (
+                            <span className="text-[11px] font-semibold text-stone-500 block truncate mt-0.5">
+                              {item.added_by_member_emoji ? `${item.added_by_member_emoji} ${item.added_by_member_name}` : ""}
+                              {item.added_by_member_name && item.notes ? " · " : ""}
+                              {item.notes || ""}
+                            </span>
+                          )}
                         </div>
                       </button>
 
+                      {!superMode && (
                       <div className="flex items-center justify-end gap-2 pl-9 sm:pl-0 pt-1.5 sm:pt-0 border-t border-stone-200/60 dark:border-white/10 sm:border-t-0 shrink-0">
                         {editingQtyId === item.id ? (
                           <form
@@ -602,6 +755,7 @@ export default function ShoppingPage() {
                           <Trash2 className="w-5 h-5" />
                         </button>
                       </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -613,7 +767,22 @@ export default function ShoppingPage() {
 
       {/* Collapsed "Completados" Section (expand to view & uncheck) */}
       {completedItems.length > 0 && (
-        <section className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-4 lg:p-5">
+        <section className="rounded-[28px] bg-white border border-stone-200/80 shadow-sm p-4 lg:p-5 space-y-3">
+          {superMode && (
+            <button
+              type="button"
+              disabled={finishingShop}
+              onClick={() => void handleFinishShopping()}
+              className="w-full min-h-[56px] px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base flex items-center justify-center gap-2 shadow-md"
+            >
+              <CheckCheck className="w-5 h-5" />
+              <span>
+                {finishingShop
+                  ? "Guardando frescos..."
+                  : `Fin de compra (${completedItems.length}): guardar frescos en Nevera y limpiar`}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowCompleted((v) => !v)}

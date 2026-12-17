@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { Camera, Upload, Loader2, Check, X, Sparkles } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import QRCode from "qrcode";
+import { Camera, Upload, Loader2, Check, X, Sparkles, QrCode } from "lucide-react";
 
 type ScanHint = "fridge" | "freezer" | "pantry" | "receipt";
 type PantryLocation = "fridge" | "freezer" | "pantry";
@@ -67,6 +68,20 @@ export function PantryScanModal({ open, onClose, onAdded }: PantryScanModalProps
   const [error, setError] = useState("");
   const [summary, setSummary] = useState("");
   const [items, setItems] = useState<ScannedItem[]>([]);
+  const [mobileQrSvg, setMobileQrSvg] = useState("");
+
+  useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+    const mobileUrl = `${window.location.origin}/pantry?scan=1`;
+    QRCode.toString(mobileUrl, {
+      type: "svg",
+      margin: 1,
+      width: 120,
+      color: { dark: "#0f1b33", light: "#ffffff" },
+    })
+      .then((svg) => setMobileQrSvg(svg))
+      .catch(() => setMobileQrSvg(""));
+  }, [open]);
 
   if (!open) return null;
 
@@ -275,6 +290,24 @@ export function PantryScanModal({ open, onClose, onAdded }: PantryScanModalProps
             Subir imagen
           </button>
         </div>
+
+        {mobileQrSvg && !previewUrl && (
+          <div className="hidden md:flex rounded-2xl bg-stone-50 dark:bg-[#0a1326] border border-stone-200/80 dark:border-slate-700 p-3 items-center gap-3.5">
+            <div
+              className="w-20 h-20 rounded-xl bg-white p-1 border border-stone-200 shrink-0 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+              dangerouslySetInnerHTML={{ __html: mobileQrSvg }}
+            />
+            <div className="space-y-0.5 text-xs">
+              <p className="font-bold text-sm flex items-center gap-1.5">
+                <QrCode className="w-4 h-4 text-emerald-500" />
+                ¿iPad en la pared? Escanea con tu móvil
+              </p>
+              <p className="text-stone-500 dark:text-slate-400">
+                Abre este escáner en tu teléfono para fotografiar la nevera o el ticket del súper y se guardará directo en CasaHub.
+              </p>
+            </div>
+          </div>
+        )}
 
         {previewUrl && (
           <div className="relative rounded-2xl overflow-hidden border border-stone-200/80 dark:border-slate-700 max-h-48 bg-stone-100 dark:bg-[#060b19] flex items-center justify-center">

@@ -7,6 +7,7 @@ export interface CreateNoteInput {
   content?: string;
   color?: string;
   is_pinned?: number | boolean;
+  drawing_data?: string | null;
   author_member_id?: number | null;
 }
 
@@ -30,6 +31,7 @@ export function createNote(
       content: input.content ?? "",
       color: input.color || "amber",
       is_pinned: input.is_pinned ? 1 : 0,
+      drawing_data: input.drawing_data ?? null,
       author_member_id: input.author_member_id ?? null,
       updated_at: now,
     })
@@ -52,6 +54,7 @@ export function updateNote(
   if (input.content !== undefined) updates.content = input.content;
   if (input.color !== undefined) updates.color = input.color;
   if (input.is_pinned !== undefined) updates.is_pinned = input.is_pinned ? 1 : 0;
+  if (input.drawing_data !== undefined) updates.drawing_data = input.drawing_data;
   if (input.author_member_id !== undefined)
     updates.author_member_id = input.author_member_id;
 

@@ -183,6 +183,8 @@ function ensureTables(sqlite: Database.Database): void {
     "ALTER TABLE recipes ADD COLUMN mood TEXT NOT NULL DEFAULT 'casero'",
     "ALTER TABLE recipes ADD COLUMN cuisine TEXT NOT NULL DEFAULT 'española'",
     "ALTER TABLE calendar_events ADD COLUMN google_event_id TEXT",
+    "ALTER TABLE pantry_items ADD COLUMN stock_level TEXT NOT NULL DEFAULT 'ok'",
+    "ALTER TABLE notes ADD COLUMN drawing_data TEXT",
   ];
   for (const sql of safeAlters) {
     try {

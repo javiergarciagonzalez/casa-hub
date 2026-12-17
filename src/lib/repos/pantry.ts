@@ -16,6 +16,7 @@ export interface CreatePantryInput {
   expiry_date?: string | null;
   aisle?: string;
   image_url?: string | null;
+  stock_level?: "ok" | "low" | "empty" | string;
   notes?: string | null;
 }
 
@@ -27,6 +28,7 @@ export interface UpdatePantryInput {
   expiry_date?: string | null;
   aisle?: string;
   image_url?: string | null;
+  stock_level?: "ok" | "low" | "empty" | string;
   notes?: string | null;
 }
 
@@ -78,6 +80,7 @@ export function createPantryItem(
       expiry_date: input.expiry_date || null,
       aisle: input.aisle?.trim() || guessAisle(cleanName),
       image_url: input.image_url ?? null,
+      stock_level: input.stock_level || ((input.quantity ?? 1) <= 0 ? "empty" : "ok"),
       notes: input.notes ?? null,
       updated_at: now,
     })
@@ -103,10 +106,16 @@ export function updatePantryItem(
   };
   if (input.name !== undefined) updates.name = input.name.trim();
   if (input.location !== undefined) updates.location = input.location;
-  if (input.quantity !== undefined) updates.quantity = Math.max(0, input.quantity);
+  if (input.quantity !== undefined) {
+    updates.quantity = Math.max(0, input.quantity);
+    if (input.stock_level === undefined) {
+      updates.stock_level = updates.quantity <= 0 ? "empty" : existing.stock_level === "empty" ? "ok" : existing.stock_level;
+    }
+  }
   if (input.unit !== undefined) updates.unit = input.unit;
   if (input.expiry_date !== undefined) updates.expiry_date = input.expiry_date;
   if (input.aisle !== undefined) updates.aisle = input.aisle;
+  if (input.stock_level !== undefined) updates.stock_level = input.stock_level;
   if (input.notes !== undefined) updates.notes = input.notes;
 
   const updated = db
